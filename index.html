@@ -505,6 +505,18 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 }
 
 .opcoes-lista .opcao .desc { color: var(--ouro); letter-spacing: .08em; }
+
+/* ---------- Álbum da floresta ---------- */
+#painel.album { overflow-y: auto; inset: 3% 17%; }
+.album-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5em, 1fr)); gap: .45em; margin: .5em 0 1em; }
+.album-cena { aspect-ratio: 3 / 2; border: 2px solid var(--borda, #e9dcae); border-radius: 6px; overflow: hidden; padding: 0; background: #1d3a24; display: flex; align-items: center; justify-content: center; font-size: 1.4em; color: #e9dcae88; }
+.album-cena img { width: 100%; height: 100%; object-fit: cover; display: block; }
+button.album-cena { cursor: pointer; }
+button.album-cena:active { transform: scale(.96); }
+.album-cena.trancada { border-style: dashed; opacity: .6; }
+.album-grande { position: absolute; inset: 0; z-index: 60; background: #000d; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4em; }
+.album-grande img { max-width: 100%; max-height: 92%; object-fit: contain; }
+.album-grande span { color: #e9dcae; font-size: .8em; opacity: .8; }
 </style></head><body>
 <main id="app">
   <div id="tela">
@@ -1674,6 +1686,82 @@ const Som = (() => {
                 "F5:2 A5:2 C6:2 F6:2 E6:4 C6:4", "D6:2 B5:2 G5:2 B5:2 D6:8", "E6:4 D6:4 B5:4 G#5:4", "E5:4 -:4 E6:8"] },
       },
     },
+    // ----- músicas novas (dez/2026), compostas para o jogo -----
+    buzina: { // Cabeça de Buzina: marcha pesada, a buzina "fala" no grave
+      bpm: 150, passos: 16, forma: "AB",
+      lead: { onda: "sawtooth", vol: 0.065, vib: 4, filtro: 1500 }, dobra: { onda: "square", vol: 0.03, oit: -12, filtro: 1200 },
+      pad: { vol: 0.03 }, baixo: { vol: 0.19, pat: [[0, 0], [2, 0], [4, 0, 12], [6, 0], [8, 0], [10, 0], [12, 0, 12], [14, 0]] },
+      arp: { vol: 0.03, pat: [0, 4, 8, 12], ordem: [0, 1, 2, 1], onda: "square", curto: true, filtro: 1800 },
+      bat: { k: "x.x...x.x.x...x.", s: "....x.......x...", h: "x.x.x.x.x.x.x.x.", t: "..............xx", vol: 0.5 },
+      secoes: {
+        A: { ac: ["Em", "Em", "F", "Em", "Am", "Em", "F", "B7"],
+          mel: ["E4:2 E4:2 -:2 E4:2 G4:4 F4:4", "E4:2 B4:2 -:2 A4:2 G4:4 E4:4", "F4:2 F4:2 -:2 A4:2 C5:4 B4:4", "B4:12 -:4",
+                "A4:2 A4:2 C5:2 E5:2 D5:4 C5:4", "B4:2 G4:2 E4:4 G4:4 B4:4", "C5:4 A4:4 F4:4 A4:4", "D#5:8 B4:4 -:4"] },
+        B: { ac: ["C", "D", "Em", "Em", "C", "D", "B7", "B7"],
+          mel: ["G5:4 E5:4 C5:4 E5:4", "F#5:4 D5:4 A4:4 D5:4", "E5:2 F#5:2 G5:4 B5:8", "A5:2 G5:2 F#5:2 E5:2 B4:8",
+                "C6:4 B5:2 A5:2 G5:4 E5:4", "D6:4 C6:2 B5:2 A5:4 F#5:4", "B5:2 A5:2 G5:2 F#5:2 D#5:4 B4:4", "B4:4 D#5:4 F#5:4 A5:4"] },
+      },
+    },
+    tempestade: { // capítulo 5: vento, chuva fina e coragem
+      bpm: 126, passos: 16, forma: "AABA",
+      lead: { onda: "square", vol: 0.07, vib: 6, filtro: 2200 }, dobra: { onda: "triangle", vol: 0.05, oit: -12 },
+      pad: { vol: 0.04 }, baixo: { vol: 0.18, pat: [[0, 0], [3, 0], [6, 0], [8, 0], [11, 0], [14, 2]] },
+      arp: { vol: 0.03, pat: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], ordem: [0, 1, 2, 1], onda: "sine", oit: 12, curto: true },
+      bat: { k: "x...x...x...x...", s: "....x.......x..x", h: "..x...x...x...x.", vol: 0.45 },
+      secoes: {
+        A: { ac: ["Dm", "Bb", "C", "Dm", "Dm", "Bb", "Gm", "A"],
+          mel: ["D5:2 F5:2 A5:4 G5:2 F5:2 E5:4", "D5:2 F5:2 Bb5:4 A5:8", "G5:2 E5:2 C5:4 E5:2 G5:2 C6:4", "A5:12 -:4",
+                "D6:2 C6:2 A5:4 F5:2 A5:2 D6:4", "D6:4 F6:4 D6:8", "Bb5:2 A5:2 G5:4 D5:4 G5:4", "C#6:8 A5:4 -:4"] },
+        B: { ac: ["Bb", "C", "Am", "Dm", "Gm", "C", "A", "A7"],
+          mel: ["F5:4 Bb5:4 D6:8", "E6:4 C6:4 G5:8", "A5:4 C6:4 E6:8", "D6:6 C6:2 A5:8",
+                "Bb5:4 D6:4 G6:8", "E6:4 C6:4 G5:4 E5:4", "A5:4 C#6:4 E6:8", "G6:4 E6:4 C#6:4 A5:4"] },
+      },
+    },
+    cavernas: { // capítulo 7: gotas, eco e passos devagar
+      bpm: 70, passos: 16, forma: "AB",
+      lead: { onda: "triangle", vol: 0.14, vib: 5 }, dobra: { onda: "sine", vol: 0.06, oit: 0, atraso: 4 },
+      pad: { vol: 0.05 }, baixo: { vol: 0.15, pat: [[0, 0], [8, 2]], onda: "triangle" },
+      arp: { vol: 0.035, pat: [0, 6, 12], ordem: [2, 1, 0], onda: "sine", oit: 12 },
+      bat: { k: "x...............", s: "", h: "........x.......", vol: 0.25 },
+      secoes: {
+        A: { ac: ["Am", "Am", "F", "E", "Am", "Dm", "E", "E"],
+          mel: ["A4:8 C5:4 E5:4", "D5:6 C5:2 B4:8", "C5:4 A4:4 F5:8", "E5:12 -:4",
+                "A5:6 G5:2 E5:8", "F5:4 E5:4 D5:8", "B4:4 D5:4 G#5:8", "A5:12 -:4"] },
+        B: { ac: ["F", "G", "C", "Am", "Dm", "F", "E", "E7"],
+          mel: ["A5:8 C6:4 A5:4", "B5:8 D6:4 B5:4", "C6:6 B5:2 G5:8", "A5:12 -:4",
+                "D6:6 C6:2 A5:8", "C6:4 A5:4 F5:8", "G#5:4 B5:4 E6:8", "D6:4 B5:4 G#5:4 E5:4"] },
+      },
+    },
+    encontro: { // capítulo 10: a grande clareira, esperança crescendo
+      bpm: 112, passos: 16, forma: "AABA",
+      lead: { onda: "square", vol: 0.07, vib: 5, filtro: 2400 }, dobra: { onda: "triangle", vol: 0.05, oit: -12 },
+      pad: { vol: 0.04 }, baixo: { vol: 0.17, pat: [[0, 0], [6, 0, 12], [8, 2], [12, 1]] },
+      arp: { vol: 0.03, pat: [2, 6, 10, 14], ordem: [0, 1, 2, 1] },
+      bat: { k: "x.....x.x.......", s: "....x.......x...", h: "x.x.x.x.x.x.x.x.", vol: 0.4 },
+      secoes: {
+        A: { ac: ["G", "D", "Em", "C", "G", "D", "C D", "G"],
+          mel: ["B4:4 D5:4 G5:6 F#5:2", "F#5:4 A5:4 D5:8", "E5:4 G5:4 B5:6 A5:2", "G5:12 E5:4",
+                "D5:4 G5:4 B5:6 C6:2", "D6:6 C6:2 A5:8", "E5:4 G5:4 F#5:4 A5:4", "G5:12 -:4"] },
+        B: { ac: ["C", "D", "Bm", "Em", "Am", "D", "G", "D7"],
+          mel: ["E5:4 G5:4 C6:8", "F#5:4 A5:4 D6:8", "D6:4 B5:4 F#5:8", "G5:6 A5:2 B5:8",
+                "C6:4 E6:4 A5:8", "D6:6 C6:2 A5:8", "B5:4 D6:4 G6:8", "F#6:4 D6:4 C6:4 A5:4"] },
+      },
+    },
+    familia: { // capítulo 9: a Família do Coração luta junta, alegre e valente
+      bpm: 140, passos: 16, forma: "AB",
+      lead: { onda: "square", vol: 0.075, vib: 4, filtro: 2800 }, dobra: { onda: "square", vol: 0.03, oit: -12, filtro: 1600 },
+      pad: { vol: 0.03 }, baixo: { vol: 0.18, pat: [[0, 0], [4, 2], [8, 0], [10, 1], [12, 2]] },
+      arp: { vol: 0.03, pat: [0, 2, 4, 6, 8, 10, 12, 14], ordem: [0, 1, 2, 1, 0, 1, 2, 1], curto: true },
+      bat: { k: "x.......x.x.....", s: "....x.......x...", h: "x.x.x.x.x.x.x.x.", vol: 0.5 },
+      secoes: {
+        A: { ac: ["F", "C", "Dm", "Bb", "F", "C", "Bb C", "F"],
+          mel: ["C5:2 F5:2 A5:2 C6:2 A5:4 F5:4", "G5:2 E5:2 C5:2 E5:2 G5:8", "A5:2 F5:2 D5:2 F5:2 A5:4 D6:4", "D6:4 C6:2 Bb5:2 F5:8",
+                "C6:2 A5:2 F5:2 A5:2 C6:4 F6:4", "E6:2 D6:2 C6:2 Bb5:2 G5:8", "Bb5:4 D6:4 C6:4 E6:4", "F6:12 -:4"] },
+        B: { ac: ["Bb", "C", "Am", "Dm", "Gm", "C", "F", "C7"],
+          mel: ["D6:4 Bb5:4 F5:8", "E6:4 C6:4 G5:8", "C6:2 E6:2 A5:4 C6:4 E6:4", "D6:6 C6:2 A5:8",
+                "Bb5:2 D6:2 G5:4 Bb5:4 D6:4", "C6:4 E6:4 G6:8", "F6:4 C6:4 A5:4 F5:4", "E5:4 G5:4 Bb5:4 C6:4"] },
+      },
+    },
     kanko: { // Capitão Kanko — jiga de pirata em 6/8
       bpm: 132, passos: 12, forma: "AB",
       lead: { onda: "square", vol: 0.065, vib: 5, filtro: 2800 }, dobra: { onda: "triangle", vol: 0.06, oit: -12 },
@@ -2582,7 +2670,13 @@ const TILE = 16;
 let VW = 240, VH = 160, VW_LARGO = 240, OFFX = 0;
 // ZOOM_MAPA: aproxima a câmera só no mapa (celular deitado; js/toque.js define). ZOOM é o valor do quadro atual.
 let ZOOM_MAPA = 1, ZOOM = 1;
-const CHAVE_SAVE = "floresta-encantada-v1";
+// Três espaços de jogo salvo: o 1 usa a chave antiga (os jogos já salvos continuam no Jogo 1).
+const CHAVE_SAVE_BASE = "floresta-encantada-v1", CHAVE_ESPACO = "floresta-encantada-espaco";
+function chaveDoEspaco(n) { return n === 1 ? CHAVE_SAVE_BASE : CHAVE_SAVE_BASE + "-" + n; }
+function espacoAtual() { try { const n = +localStorage.getItem(CHAVE_ESPACO); return n >= 1 && n <= 3 ? n : 1; } catch (e) { return 1; } }
+let CHAVE_SAVE = chaveDoEspaco(espacoAtual());
+function usarEspaco(n) { CHAVE_SAVE = chaveDoEspaco(n); try { localStorage.setItem(CHAVE_ESPACO, String(n)); } catch (e) {} }
+function lerSaveDe(n) { try { const s = localStorage.getItem(chaveDoEspaco(n)); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 const VEL_PASSO_BASE = 170; // ms por quadradinho
 const velPasso = () => (E.voando ? 125 : VEL_PASSO_BASE);
 
@@ -2846,7 +2940,7 @@ function gravar(dados) {
 }
 function salvar(avisar, onde) {
   const p = onde || { mapa: E.nomeMapa, x: E.jog.x, y: E.jog.y, dir: E.jog.dir };
-  const ok = gravar({ v: 1, ...p, flags: E.flags, inv: E.inv });
+  const ok = gravar({ v: 1, ...p, flags: E.flags, inv: E.inv, quando: Date.now() });
   if (avisar) dica(ok ? "Aventura salva!" : "Não deu para salvar neste navegador, mas você pode continuar jogando.");
   else if (ok) mostrarSalvo();
 }
@@ -3580,32 +3674,63 @@ function mostrarTitulo() {
   if (save) {
     const cap = typeof faseDoSave === "function" ? faseDoSave(save) : 0;
     const onde = save.flags && save.flags.final && !save.flags.cap4_inicio ? "aventura completa" : MAPAS[save.mapa]?.nome;
-    ops.push({ rotulo: "Continuar", desc: (cap ? "Capítulo " + cap + " · " : "") + (onde || ""), arte: "retrato_godofredo" });
+    ops.push({ rotulo: "Continuar", desc: (variosJogos() ? "Jogo " + espacoAtual() + " · " : "") + (cap ? "Capítulo " + cap + " · " : "") + (onde || ""), arte: "retrato_godofredo" });
   }
   ops.push({ rotulo: save ? "Novo jogo" : "Começar" });
+  if ([1, 2, 3].some((n) => lerSaveDe(n))) ops.push({ rotulo: "Jogos salvos", desc: "Jogo " + espacoAtual() + " · trocar" });
   if (save && save.flags && save.flags.final) ops.push({ rotulo: "De volta para casa", desc: "cenas" });
   if (faseLiberada() >= 2) ops.push({ rotulo: "Escolher capítulo", desc: "rejogar" });
   if (lerPlataformas() >= 1) ops.push({ rotulo: "Fases de aventura", desc: "rejogar" });
+  if (typeof cenasVistas === "function" && cenasVistas().length) ops.push({ rotulo: "Álbum", desc: cenasVistas().length + " cenas" });
   ops.push({ rotulo: "Opções" });
   ops.push({ rotulo: "Créditos" });
   menu(ops, { container: $("#titulo-menu"), cancelavel: false }).then(async (r) => {
     Som.iniciar();
     const rot = ops[r].rotulo;
     if (rot === "Opções") { ui.titulo.hidden = true; await abrirOpcoes(); mostrarTitulo(); return; }
+    if (rot === "Álbum") { ui.titulo.hidden = true; await abrirAlbum(); mostrarTitulo(); return; }
     if (rot === "Créditos") { ui.titulo.hidden = true; await mostrarCreditos(); mostrarTitulo(); return; }
     if (rot === "Continuar") { ui.titulo.hidden = true; continuar(save); return; }
+    if (rot === "Jogos salvos") { ui.titulo.hidden = true; await escolherEspaco(); mostrarTitulo(); return; }
     if (rot === "Escolher capítulo") { escolherCapitulo(); return; }
     if (rot === "Fases de aventura") { escolherFaseP(); return; }
     if (rot === "De volta para casa") { E.flags = save.flags || {}; E.inv = save.inv || {}; ui.titulo.hidden = true; ui.objetivo.hidden = true; voltaParaCasa(); return; }
     if (save) {
       ui.titulo.hidden = true;
-      const c = await painel("<h2>Começar um novo jogo?</h2><p>A aventura salva será apagada. Os capítulos e fases já liberados continuam disponíveis.</p>", ["Não, voltar", "Sim, começar do zero"]);
-      if (c !== 1) { mostrarTitulo(); return; }
-      apagarSave();
+      const vazio = [1, 2, 3].find((n) => !lerSaveDe(n)), aqui = espacoAtual();
+      if (vazio) {
+        const c = await painel(`<h2>Começar um novo jogo?</h2><p>O Jogo ${aqui} continua guardado. O novo jogo pode ficar no espaço vazio (Jogo ${vazio}).</p>`,
+          [`Novo jogo no Jogo ${vazio}`, `Apagar o Jogo ${aqui} e começar`, "Voltar"]);
+        if (c === 0) usarEspaco(vazio);
+        else if (c === 1) apagarSave();
+        else { mostrarTitulo(); return; }
+      } else {
+        const c = await painel(`<h2>Começar um novo jogo?</h2><p>Os três espaços estão ocupados. O Jogo ${aqui} será apagado. Os capítulos e fases já liberados continuam disponíveis.</p>`, ["Não, voltar", "Sim, começar do zero"]);
+        if (c !== 1) { mostrarTitulo(); return; }
+        apagarSave();
+      }
     }
     ui.titulo.hidden = true;
     novoJogo();
   });
+}
+
+function variosJogos() { return [1, 2, 3].filter((n) => lerSaveDe(n)).length > 1; }
+function descreverSave(sv) {
+  if (!sv) return "vazio";
+  const cap = typeof faseDoSave === "function" ? faseDoSave(sv) : 0;
+  const onde = sv.flags && sv.flags.final && !sv.flags.cap4_inicio ? "aventura completa" : MAPAS[sv.mapa]?.nome;
+  const dia = sv.quando ? new Date(sv.quando).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "";
+  return [cap ? "Capítulo " + cap : "", onde || "", dia].filter(Boolean).join(" · ");
+}
+// Escolher qual dos três jogos salvos usar (cada pessoa da família pode ter o seu)
+async function escolherEspaco() {
+  const ops = [1, 2, 3].map((n) => { const sv = lerSaveDe(n);
+    return { rotulo: "Jogo " + n + (n === espacoAtual() ? "  ✓" : ""), desc: descreverSave(sv), arte: sv ? "retrato_godofredo" : undefined }; });
+  ops.push({ rotulo: "Voltar" });
+  ui.titulo.hidden = false;
+  const r = await menu(ops, { container: $("#titulo-menu"), cancelavel: false, inicio: espacoAtual() - 1 });
+  if (r < 3) usarEspaco(r + 1);
 }
 
 function novoJogo() {
@@ -4167,7 +4292,7 @@ Object.assign(ROTEIROS, {
 // ---------------- BATALHA: SIREN HEAD (Capítulo 4) ----------------
 const BATALHAS_NOVAS = {
   siren1: {
-    musica: "batalha", fundo: "fundo_serra", base: 114,
+    musica: "buzina", fundo: "fundo_serra", base: 114,
     inicio: "O Cabeça de Buzina chegou à clareira! Diminua a Força do som até ele recuar para a serra.",
     dica: "Dica: use Pedras firmes (Godofredo) para criar ondas de impacto, e logo depois Luz na buzina (Fadinha). O escudo de luz protege do UUUOOO.",
     estado: () => ({ inimigo: "Cabeça de Buzina", hp: 100, hpMax: 100, impacto: false, provocado: false, bracoUsado: false, poseGod: "ge_carrega_pedra_g" }),
@@ -4505,7 +4630,7 @@ MAPAS.tempestade = {
     ...(E.flags.cap5_juntos ? [] : [{ id: "siren", x: S6.sirX, y: 3.6, w: 33, faixa: 1.3 }, { id: "bruxama", x: 7.5, y: 4.6, w: 25 }, { id: "melka", x: 18.5, y: 4.6, w: 17 }]),
     ...(S6.grupos || []).map((gr) => ({ id: "g", x: gr.x, y: gr.y, w: larg(gr.arte) })),
   ],
-  nome: "Clareira central", musica: "batalha", tileset: "t02", super: true, semAmigos: true,
+  nome: "Clareira central", musica: "tempestade", tileset: "t02", super: true, semAmigos: true,
   grade: [
     "TTTTTTTTTTTTTTTTTTTTTTTTTT",
     "TTTTTTTTTTTTTTTTTTTTTTTTTT",
@@ -5022,7 +5147,7 @@ const S8 = { s: 0, ultimo: 0, parado: 0, aneis: [], prox: 0, sirX: 12, sustos: 0
 
 MAPAS.cavernas = {
   pessoas: () => E.flags.cap7_fila ? [] : [{ id: "siren", x: S8.sirX, y: 3.2, w: 33, faixa: 1.3 }, ...(E.flags.cap7_inicio ? membros8() : [])],
-  nome: "Caminho das cavernas", musica: "serra", tileset: "t01", neblina: true, super: true, semAmigos: true,
+  nome: "Caminho das cavernas", musica: "cavernas", tileset: "t01", neblina: true, super: true, semAmigos: true,
   grade: [
     "TTTTTTTTTTTTTTTTTTTTTTTT",
     "TTTTTTTTTTTTTTTTTTTTTTTT",
@@ -5217,7 +5342,7 @@ async function somarEnergia(B, msg, k) {
   }
 }
 BATALHAS_NOVAS.siren2 = {
-  musica: "batalha", fundo: "fundo_cavernas", base: 114,
+  musica: "buzina", fundo: "fundo_cavernas", base: 114,
   time: ["godofredo", "zangao", "fadinha", "titi", "champulinho", "nininha", "biel"],
   voam: ["titi", "nininha"],
   pos: { godofredo: [30, 94], champulinho: [60, 102], biel: [94, 102], fadinha: [40, 76], zangao: [66, 70], titi: [92, 72], nininha: [116, 78] },
@@ -5753,7 +5878,7 @@ Object.assign(NOMES_TIME, { kikika: "Elfa Kikika", levi: "Mago Levi", elis: "Fad
 Object.assign(ARTE_TIME, { kikika: "kikika", levi: "levi", elis: "elis", saulim: "saulim", isis: "isis", liz: "liz", mama: "mama", lili: "lili" });
 const FORCA10 = [0, 60, 75, 90];
 BATALHAS_NOVAS.familia = {
-  musica: "batalha", fundo: "fundo_praca", base: 112,
+  musica: "familia", fundo: "fundo_praca", base: 112,
   time: ["levi", "elis", "saulim", "isis", "titi", "liz", "mama", "nininha", "kikika"],
   voam: ["elis", "isis", "titi", "liz", "mama", "nininha"],
   pos: { levi: [18, 102], saulim: [44, 103], kikika: [72, 104], elis: [26, 80], isis: [52, 80], nininha: [78, 82], titi: [104, 80], liz: [28, 56], mama: [56, 54] },
@@ -5871,7 +5996,7 @@ MAPAS.encontro = {
     ...S11.viloes.map((v) => ({ id: v, x: v.x, y: v.y + 0.5, w: larg(v.tipo === "bruxa" ? "ex_bruxa0" : "ex_pirata0") })),
     ...(S11.familia || []).map((fm) => ({ id: "fam", x: fm.x, y: fm.y, w: larg(fm.id) })),
   ],
-  nome: "Grande clareira", musica: "batalha", tileset: "t02", super: true, semAmigos: true,
+  nome: "Grande clareira", musica: "encontro", tileset: "t02", super: true, semAmigos: true,
   grade: [
     "TTTTTTTTTTTTTTTTTTTTTTTTTT",
     "TTTTTTTTTTTTTTTTTTTTTTTTTT",
@@ -7583,6 +7708,22 @@ function desenharHudP(t) {
 const CHAVE_PLAT = "floresta-encantada-plataformas";
 function lerPlataformas() { try { return +localStorage.getItem(CHAVE_PLAT) || 0; } catch (e) { return 0; } }
 function marcarPlataforma(n) { try { if (n > lerPlataformas()) localStorage.setItem(CHAVE_PLAT, String(n)); } catch (e) {} }
+// Estrelas e melhor tempo de cada fase: ★ terminou sem ajuda · ★ todas as flores · ★ todos os animais e sem cair nenhuma vez
+const CHAVE_REC = "floresta-encantada-recordes";
+function lerRecordes() { try { return JSON.parse(localStorage.getItem(CHAVE_REC)) || {}; } catch (e) { return {}; } }
+function estrelasDaFase(Q, resultado) {
+  if (resultado === "pulou") return 0;
+  return 1 + (Q.flores >= Q.floresTotal ? 1 : 0) + (Q.resgates >= Q.resgatesTotal && Q.tentativas === 0 ? 1 : 0);
+}
+function guardarRecorde(n, est, tempo) {
+  const R = lerRecordes(), a = R[n] || {}, novo = { est: Math.max(a.est || 0, est), tempo: a.tempo || 0 };
+  const melhorou = est > 0 && (!a.tempo || tempo < a.tempo);
+  if (melhorou) novo.tempo = tempo;
+  R[n] = novo; try { localStorage.setItem(CHAVE_REC, JSON.stringify(R)); } catch (e) {}
+  return { melhorTempo: melhorou && !!a.tempo, R: novo };
+}
+function relogio(s) { s = Math.round(s); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+function textoEstrelas(e) { return "★".repeat(e) + "☆".repeat(3 - e); }
 
 // retorno: "mapa" (volta ao mapa atual), "cinema" (fica no preto para o cartão do capítulo), "titulo"
 async function jogarFase(n, { retorno = "mapa", avulsa = false } = {}) {
@@ -7606,13 +7747,16 @@ async function jogarFase(n, { retorno = "mapa", avulsa = false } = {}) {
   tirarOuvinte();
   ui.dica.hidden = true;
   const Pfim = P;
+  const est = estrelasDaFase(Pfim, resultado), tempoFase = Pfim.t, rec = guardarRecorde(n, est, tempoFase);
   await J.esperar(200);
   await fade(true);
   // volta ao cartão escuro para as falas finais
   E.modo = "cinema"; document.querySelector("#tela").classList.add("cinema");
-  E.cin = { desenhar: () => { g.drawImage(ARTE.cartao, 0, 0, 960, 640); textoCentro(F.nome, 230, 40, "#3b2a12", "#00000000");
-    textoCentro(resultado === "pulou" ? "O Godofredo ajudou a passar" : "Fase completa!", 300, 30, "#7a4a1c", "#00000000");
-    textoCentro(`Flores: ${Pfim.flores} de ${Pfim.floresTotal}` + (Pfim.resgatesTotal ? ` · Animais salvos: ${Pfim.resgates} de ${Pfim.resgatesTotal}` : ""), 370, 22, "#7a5a32", "#00000000"); } };
+  E.cin = { desenhar: () => { g.drawImage(ARTE.cartao, 0, 0, 960, 640); textoCentro(F.nome, est ? 195 : 230, 40, "#3b2a12", "#00000000");
+    textoCentro(resultado === "pulou" ? "O Godofredo ajudou a passar" : "Fase completa!", est ? 245 : 300, 30, "#7a4a1c", "#00000000");
+    textoCentro(`Flores: ${Pfim.flores} de ${Pfim.floresTotal}` + (Pfim.resgatesTotal ? ` · Animais salvos: ${Pfim.resgates} de ${Pfim.resgatesTotal}` : ""), est ? 292 : 370, 22, "#7a5a32", "#00000000");
+    if (est) { desenharEstrelasFim(est, 340);
+      textoCentro("Tempo " + relogio(tempoFase) + (rec.melhorTempo ? "  ·  Novo recorde!" : "  ·  Melhor " + relogio(rec.R.tempo)), 390, 20, "#7a5a32", "#00000000"); } } };
   P = null;
   atualizarBotoesP();
   await fade(false);
@@ -7636,10 +7780,24 @@ async function jogarFase(n, { retorno = "mapa", avulsa = false } = {}) {
   return resultado;
 }
 
+function desenharEstrelasFim(est, y) {
+  const t = performance.now();
+  for (let i = 0; i < 3; i++) {
+    const x = 480 + (i - 1) * 58, cheia = i < est, pulo = cheia ? Math.max(0, Math.sin(t / 260 - i * 0.7)) * 5 : 0;
+    g.save(); g.translate(x, y - pulo); g.beginPath();
+    for (let k = 0; k < 10; k++) { const r = k % 2 ? 10 : 24, a = -Math.PI / 2 + k * Math.PI / 5; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    g.closePath(); g.fillStyle = cheia ? "#ffc933" : "rgba(122,90,50,.25)"; g.fill();
+    g.lineWidth = 3; g.strokeStyle = cheia ? "#a86a12" : "rgba(122,90,50,.45)"; g.stroke(); g.restore();
+  }
+}
+
 // Menu do título: rejogar as fases já alcançadas
 async function escolherFaseP() {
   const max = lerPlataformas();
-  const ops = FASES_P.filter((_, i) => i < max).map((F, i) => ({ rotulo: "Fase " + (i + 1) + " · " + F.nome, desc: F.revezamento ? "os quatro" : HEROIS_P[F.heroi].nome }));
+  const R = lerRecordes();
+  const ops = FASES_P.filter((_, i) => i < max).map((F, i) => { const r = R[i + 1];
+    return { rotulo: "Fase " + (i + 1) + " · " + F.nome + (r && r.est ? "  " + textoEstrelas(r.est) : ""),
+      desc: (F.revezamento ? "os quatro" : HEROIS_P[F.heroi].nome) + (r && r.tempo ? " · melhor tempo " + relogio(r.tempo) : "") }; });
   ops.push({ rotulo: "Voltar" });
   const r = await menu(ops, { container: $("#titulo-menu"), cancelavel: false });
   if (r >= ops.length - 1) return mostrarTitulo();
@@ -7826,7 +7984,7 @@ ROTEIROS.entrar_clareira = async function (J) {
   function textoToque(t) {
     if (!ehToque()) return t;
     return String(t)
-      .replace("Ande com as setas. Fale e examine com Espaço ou o botão A.", "Ande com o analógico. Fale e examine com o botão A.")
+      .replace("Ande com as setas. Fale e examine com Espaço ou o botão A.", "Ande com o analógico ou toque onde quer ir. Toque num amigo para conversar.")
       .replace("aperte F no teclado ou o botão Voar", "aperte o botão Voar")
       .replace(/\(F\)/g, "(botão Voar)")
       .replace("aperte as setas na ordem mostrada", "empurre o analógico na ordem das setas");
@@ -8109,4 +8267,208 @@ ROTEIROS.entrar_clareira = async function (J) {
     };
   }
 })();
+
+// ---------------- TOCAR PARA ANDAR (mapa) ----------------
+// Toque num lugar do mapa: o herói vai até lá pelo caminho livre. Toque num personagem ou objeto: vai até ele e conversa.
+(function () {
+  const cv = document.querySelector("#jogo");
+  let rota = null, alvoObj = null, marca = null;
+  const VIZ = [["cima", 0, -1], ["baixo", 0, 1], ["esq", -1, 0], ["dir", 1, 0]];
+  function pontoNoMundo(ev) {
+    const r = cv.getBoundingClientRect();
+    const s = Math.min(r.width / cv.width, r.height / cv.height);
+    const ox = r.left + (r.width - cv.width * s) / 2, oy = r.top + (r.height - cv.height * s) / 2;
+    const px = (ev.clientX - ox) / s, py = (ev.clientY - oy) / s;
+    if (px < 0 || py < 0 || px > cv.width || py > cv.height || !E.cam) return null;
+    const k = ESC * ZOOM;
+    return { x: E.cam.x + (px - OFFX) / k, y: E.cam.y + py / k };
+  }
+  function caminho(x0, y0, metas) {
+    const m = E.mapa, H = m.grade.length, W = m.grade[0].length, chave = (x, y) => y * W + x;
+    const veio = new Map([[chave(x0, y0), null]]), fila = [[x0, y0]];
+    while (fila.length) {
+      const [x, y] = fila.shift();
+      if (metas(x, y)) {
+        const passos = []; let c = chave(x, y);
+        while (veio.get(c)) { const v = veio.get(c); passos.unshift(v.d); c = v.de; }
+        return passos;
+      }
+      if (veio.size > 4000) break;
+      for (const [d, dx, dy] of VIZ) {
+        const nx = x + dx, ny = y + dy, c = chave(nx, ny);
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H || veio.has(c) || !livre(nx, ny)) continue;
+        veio.set(c, { de: chave(x, y), d }); fila.push([nx, ny]);
+      }
+    }
+    return null;
+  }
+  function objetoTocado(tx, ty) {
+    // o desenho de um personagem sobe acima do quadradinho do pé: confere o pé logo abaixo também
+    for (const y of [ty, ty + 1]) { const o = objetoEm(tx, y); if (o && (o.roteiro || o.arte)) return { o, x: tx, y }; }
+    return null;
+  }
+  function parar() { rota = null; alvoObj = null; }
+  cv.addEventListener("pointerdown", (ev) => {
+    if (E.modo !== "mapa" || E.ocupado || ouvintes.length || document.body.classList.contains("cinema")) return;
+    const p = pontoNoMundo(ev); if (!p) return;
+    const tx = Math.floor(p.x / 16), ty = Math.floor(p.y / 16), j = E.jog;
+    const ob = objetoTocado(tx, ty);
+    let metas;
+    if (ob && ob.o.solido !== false) {
+      alvoObj = ob;
+      metas = (x, y) => Math.abs(x - ob.x) + Math.abs(y - ob.y) === 1 || (y === ob.y && Math.abs(x - ob.x) === 2 && livre((x + ob.x) / 2, y));
+    } else {
+      alvoObj = null;
+      metas = (x, y) => x === tx && y === ty;
+    }
+    const passos = caminho(j.x, j.y, metas);
+    if (!passos) { parar(); return; }
+    rota = passos; marca = { x: tx, y: ob ? ob.y : ty, t: performance.now() };
+  });
+  // qualquer direção ou botão cancela a rota
+  ["keydown"].forEach((e) => addEventListener(e, () => parar()));
+  document.querySelectorAll(".dpad, [data-botao]").forEach((b) => b.addEventListener("pointerdown", parar));
+  function seguir() {
+    const j = E.jog;
+    if (!rota) return;
+    if (E.modo !== "mapa") { parar(); return; }
+    if (E.ocupado || ouvintes.length || j.movendo) return;
+    if (ORDEM_DIRS.some((k) => segurando.has(k))) { parar(); return; }
+    if (!rota.length) {
+      const ob = alvoObj; parar();
+      if (ob) {
+        const dx = Math.sign(ob.x - j.x), dy = Math.sign(ob.y - j.y);
+        j.dir = dy < 0 ? "cima" : dy > 0 ? "baixo" : dx < 0 ? "esq" : "dir";
+        interagir();
+      }
+      return;
+    }
+    const d = rota.shift(), x0 = j.x, y0 = j.y;
+    tentarAndar(d);
+    if (j.x === x0 && j.y === y0 && !j.movendo) parar(); // algo entrou no caminho
+  }
+  const mapaAntes = desenharMapa;
+  desenharMapa = function (t) {
+    try { seguir(); } catch (_) { parar(); }
+    mapaAntes.apply(this, arguments);
+    if (marca && E.modo === "mapa" && E.cam) {
+      const p = (t - marca.t) / 600;
+      if (p >= 1) marca = null;
+      else {
+        g.save(); g.globalAlpha = 1 - p; g.strokeStyle = "#ffe680"; g.lineWidth = 1.2;
+        g.beginPath(); g.ellipse(marca.x * 16 + 8 - E.cam.x, marca.y * 16 + 13 - E.cam.y, 3 + p * 6, 1.5 + p * 3, 0, 0, Math.PI * 2); g.stroke();
+        g.restore();
+      }
+    }
+  };
+})();
+
+// ---------------- PEQUENAS ANIMAÇÕES NO MAPA ----------------
+// Poeira nos passos, folhas caindo nas matas e um balãozinho sobre quem dá para conversar.
+(function () {
+  let ultPasso = -1;
+  const FOLHAS = Array.from({ length: 7 }, (_, i) => ({ x: (i * 137) % 400, fase: i * 1.7, vel: 7 + (i % 3) * 3, cor: ["#7fbf4a", "#c9a23a", "#9bd15a", "#d98b3a"][i % 4] }));
+  const SEM_FOLHAS = /cidade|praca|hospital|casa|redes|caverna/;
+  function poeira() {
+    const j = E.jog;
+    if (j.passo === ultPasso) return;
+    const primeiro = ultPasso < 0; ultPasso = j.passo;
+    if (primeiro || !j.movendo || j.oculto || E.voando || E.dirigindo || E.mapa.interno) return;
+    const [dx, dy] = DIRS[j.dir];
+    const x = (j.x - dx) * 16 + 8, y = (j.y - dy) * 16 + 14;
+    for (let i = 0; i < 3; i++) E.particulas.push({ x: x + (Math.random() - .5) * 6, y: y + Math.random() * 2, vx: (Math.random() - .5) * .35 - dx * .2, vy: -.12 - Math.random() * .15, vida: 14 + (Math.random() * 6 | 0), cor: "rgba(140,108,70,.55)" });
+  }
+  function folhas(t) {
+    if (E.mapa.interno || SEM_FOLHAS.test(E.nomeMapa || "")) return;
+    const s = t / 1000;
+    g.save();
+    for (const f of FOLHAS) {
+      const y = ((s * f.vel + f.fase * 40) % (VH + 20)) - 10;
+      const x = ((f.x + Math.sin(s * 0.9 + f.fase) * 14 + s * 4) % (VW + 20)) - 10;
+      const a = Math.sin(s * 2.2 + f.fase);
+      g.translate(x, y); g.rotate(a * 0.9); g.globalAlpha = 0.85;
+      g.fillStyle = f.cor; g.fillRect(-1.5, -0.8, 3, 1.6);
+      g.setTransform(ESC, 0, 0, ESC, 0, 0);
+    }
+    g.restore();
+  }
+  function balao(t) {
+    if (E.ocupado || ouvintes.length || E.jog.movendo) return;
+    const j = E.jog, [dx, dy] = DIRS[j.dir];
+    let o = objetoEm(j.x + dx, j.y + dy);
+    if (!o && dx && livre(j.x + dx, j.y)) { const o2 = objetoEm(j.x + 2 * dx, j.y); if (o2 && o2.arte && !CENARIO.test(o2.arte)) o = o2; }
+    if (!o || !o.roteiro || !o.arte || !E.cam) return;
+    const p = posObj(o), im = o.arte && ARTE[o.arte];
+    const alt = im ? im.height / ESC : 16, larg_ = im ? im.width / ESC : 16;
+    const x = p.x * 16 + (o.l > 1 ? o.l * 8 : Math.max(8, larg_ / 2)) - E.cam.x, y = p.y * 16 + 16 - alt - 7 - E.cam.y + Math.sin(t / 220) * 1.2;
+    g.save();
+    g.fillStyle = "#fff8e0"; g.strokeStyle = "#3b2a12"; g.lineWidth = 0.8;
+    g.beginPath(); g.roundRect ? g.roundRect(x - 6, y - 4, 12, 8, 3) : g.rect(x - 6, y - 4, 12, 8); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(x - 1.5, y + 4); g.lineTo(x, y + 6.5); g.lineTo(x + 1.5, y + 4); g.fill();
+    g.fillStyle = "#3b2a12";
+    for (let i = -1; i <= 1; i++) g.fillRect(x + i * 3 - 0.7, y - 0.7 + (Math.floor(t / 300) % 3 === i + 1 ? -0.8 : 0), 1.4, 1.4);
+    g.restore();
+  }
+  const antes = desenharMapa;
+  desenharMapa = function (t) {
+    if (E.modo === "mapa") try { poeira(); } catch (_) {}
+    antes.apply(this, arguments);
+    if (E.modo !== "mapa") return;
+    try { folhas(t); balao(t); } catch (_) {}
+  };
+})();
+
+// ---------------- ÁLBUM DA FLORESTA ----------------
+// As cenas pintadas pela família ficam guardadas conforme aparecem no jogo; o álbum mostra as já vistas.
+const CHAVE_ALBUM = "floresta-encantada-album";
+const CENAS_ALBUM = Array.from({ length: 28 }, (_, i) => "cena_n" + String(i + 1).padStart(2, "0"));
+function cenasVistas() {
+  let vistas = [];
+  try { vistas = JSON.parse(localStorage.getItem(CHAVE_ALBUM)) || []; } catch (e) {}
+  const s = new Set(vistas);
+  // quem já tinha avançado antes do álbum existir: libera as cenas que vêm antes do capítulo alcançado
+  const cap = typeof lerFases === "function" ? lerFases() : 0;
+  const ate = (n) => { for (let i = 1; i <= n; i++) s.add("cena_n" + String(i).padStart(2, "0")); };
+  const algumFinal = [1, 2, 3].some((n) => { const sv = lerSaveDe(n); return sv && sv.flags && sv.flags.final; });
+  if (algumFinal) ate(12);
+  if (cap >= 4) ate(18);
+  if (cap >= 6) ate(20);
+  if (cap >= 7) ate(22);
+  if (cap >= 8) ate(23);
+  if (cap >= 10) ate(25);
+  return CENAS_ALBUM.filter((c) => s.has(c) && PACOTE[c]);
+}
+function guardarCena(img) {
+  if (!CENAS_ALBUM.includes(img)) return;
+  try { const v = JSON.parse(localStorage.getItem(CHAVE_ALBUM)) || []; if (!v.includes(img)) { v.push(img); localStorage.setItem(CHAVE_ALBUM, JSON.stringify(v)); } } catch (e) {}
+}
+if (typeof cena === "function") {
+  const cenaOrig = cena;
+  cena = function (img) { guardarCena(img); return cenaOrig.apply(this, arguments); };
+}
+window.abrirAlbum = async function () {
+  const vistas = new Set(cenasVistas());
+  const total = CENAS_ALBUM.filter((c) => PACOTE[c]).length;
+  const quadros = CENAS_ALBUM.filter((c) => PACOTE[c]).map((c, i) => vistas.has(c)
+    ? `<button class="album-cena" data-cena="${c}" aria-label="Cena ${i + 1}"><img src="${PACOTE[c]}" alt=""></button>`
+    : `<div class="album-cena trancada" aria-label="Cena ainda não vista">?</div>`).join("");
+  const equipe = EQUIPE.map((m) => `<div class="membro"><img src="${ARTE[m.arte].toDataURL()}" alt=""><div><strong>${m.nome}</strong><p>${m.texto}</p></div></div>`).join("");
+  const p = painel(`<h2>Álbum da floresta</h2><p class="meta">${vistas.size} de ${total} cenas pintadas pela família. As outras aparecem conforme a aventura avança.</p>
+    <div class="album-grade">${quadros}</div><h2>Amigos</h2><div class="equipe">${equipe}</div>`, ["Voltar"]);
+  ui.painel.classList.add("album");
+  requestAnimationFrame(() => { ui.painel.scrollTop = 0; });
+  ui.painel.querySelectorAll(".album-cena[data-cena]").forEach((b) => b.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    const g_ = document.createElement("div");
+    g_.className = "album-grande";
+    g_.innerHTML = `<img src="${PACOTE[b.dataset.cena]}" alt=""><span>Toque para fechar</span>`;
+    const fechar = (e) => { e.preventDefault(); e.stopPropagation(); g_.remove(); removeEventListener("keydown", tecla, true); };
+    const tecla = (e) => fechar(e);
+    g_.addEventListener("pointerdown", fechar);
+    addEventListener("keydown", tecla, true);
+    document.querySelector("#tela").appendChild(g_);
+  }));
+  await p;
+  ui.painel.classList.remove("album");
+};
 </script></body></html>
