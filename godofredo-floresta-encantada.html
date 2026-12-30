@@ -380,41 +380,91 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
   .meio .ctrl { font-size: 16px; min-width: 90px; padding: 10px 12px; }
 }
 
-/* Celular deitado: o jogo ocupa a altura toda e os botões ficam por cima, nas laterais */
+/* Celular deitado: a imagem enche a tela inteira e os botões ficam por cima, meio transparentes.
+   No mapa e nas fases a imagem é mais larga (VW_LARGO em js/toque.js); batalhas e cenas ficam no meio. */
 @media (orientation: landscape) and (pointer: coarse) and (max-height: 560px) {
   html, body { height: 100%; overflow: hidden; }
   #app { height: 100dvh; min-height: 0; padding: 0; gap: 0; }
   #tela {
-    width: min(100vw, calc(100dvh * 1.5)); min-width: 0;
+    width: 100vw; height: 100dvh; max-width: none; min-width: 0; aspect-ratio: auto;
     border-radius: 0; box-shadow: none;
   }
-  #controles {
-    position: fixed; inset: 0; width: auto; display: block; pointer-events: none; z-index: 5;
-  }
+  #jogo { object-fit: contain; }
+  #controles { position: fixed; inset: 0; width: auto; display: block; pointer-events: none; z-index: 5; }
   #controles > * { pointer-events: auto; position: absolute; }
   .dpad {
-    left: max(6px, env(safe-area-inset-left, 0px)); bottom: max(8px, env(safe-area-inset-bottom, 0px));
-    grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(3, 46px); margin: 0;
+    left: max(14px, calc(env(safe-area-inset-left, 0px) + 6px)); bottom: max(14px, env(safe-area-inset-bottom, 0px));
+    margin: 0;
   }
   .ab {
-    right: max(8px, env(safe-area-inset-right, 0px)); bottom: max(10px, env(safe-area-inset-bottom, 0px));
-    grid-template-columns: 60px 60px; grid-template-rows: 60px 60px; gap: 8px;
+    right: max(12px, calc(env(safe-area-inset-right, 0px) + 6px)); bottom: max(12px, env(safe-area-inset-bottom, 0px));
+    grid-template-columns: 58px 58px; grid-template-rows: 58px 58px; gap: 8px;
   }
-  /* Menu, Som e Tela cheia: coluna no alto, à esquerda, longe do direcional e do HUD do jogo */
   .meio {
     flex-direction: column; align-items: stretch; gap: 5px;
-    left: max(6px, env(safe-area-inset-left, 0px)); top: max(6px, env(safe-area-inset-top, 0px));
+    right: max(8px, env(safe-area-inset-right, 0px)); top: max(6px, env(safe-area-inset-top, 0px));
   }
-  .meio .ctrl { min-width: 0; width: 88px; padding: 5px 4px; font-size: 11px; }
+  .meio .ctrl { min-width: 0; width: 84px; padding: 5px 4px; font-size: 11px; opacity: .6; }
   .meio .ctrl[data-acao="tela-cheia"] { font-size: 11px; }
-  .ctrl { opacity: .78; }
+  .ab .ctrl { opacity: .72; }
   .ctrl.ativo { opacity: 1; }
-  #dialogo, #batalha-log, #batalha-menu { left: 15%; right: 15%; }
-  #escolhas { right: 15%; }
+  .analogico { opacity: .8; }
+  #dialogo, #batalha-log, #batalha-menu { left: 22%; right: 22%; }
+  #escolhas { right: 22%; max-width: 56%; }
+  #objetivo { max-width: 62%; }
+  #local-nome { right: auto; left: 50%; transform: translateX(-50%); white-space: nowrap; }
+  #salvo { right: auto; left: 50%; transform: translateX(-50%); bottom: auto; top: 3%; }
+  /* batalha: os quadros de vida ficam sobre a imagem da batalha (3:2 no meio), longe do Menu */
+  #batalha-ui { left: 50%; right: auto; width: min(100vw, calc(100dvh * 1.5)); transform: translateX(-50%); }
+  #batalha-ui #batalha-log, #batalha-ui #batalha-menu { left: 6%; right: 6%; }
 }
 
 /* Dica para virar o celular */
 #virar { display: none; }
+
+/* ---------- Analógico (2026-12-30): base redonda e bolinha que segue o dedo ---------- */
+.dpad.analogico { display: block; width: 132px; height: 132px; padding: 0; margin: 0; border-radius: 50%; position: relative; }
+.dpad.analogico::after { content: ""; position: absolute; inset: -14px; border-radius: 50%; } /* área de toque maior */
+.analogico .base {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle, rgba(47, 86, 56, .55) 0 55%, rgba(36, 64, 44, .75) 56% 100%);
+  box-shadow: inset 0 0 0 3px rgba(232, 220, 181, .35), 0 4px 0 rgba(10, 25, 15, .6);
+  pointer-events: none;
+}
+.analogico .marca { position: absolute; color: rgba(244, 239, 224, .55); font-size: 13px; line-height: 1; pointer-events: none; }
+.analogico .marca.c { top: 7px; left: 50%; transform: translateX(-50%); }
+.analogico .marca.b { bottom: 7px; left: 50%; transform: translateX(-50%); }
+.analogico .marca.e { left: 8px; top: 50%; transform: translateY(-50%); }
+.analogico .marca.d { right: 8px; top: 50%; transform: translateY(-50%); }
+.analogico .bolinha {
+  position: absolute; left: 50%; top: 50%; width: 42%; height: 42%; margin: -21% 0 0 -21%; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #6fa57a, #2f5638 70%);
+  box-shadow: 0 4px 0 #142a1a, inset 0 0 0 2px rgba(232, 220, 181, .5);
+  pointer-events: none; transition: transform .12s ease-out;
+}
+.analogico.ativo .bolinha { transition: none; background: radial-gradient(circle at 35% 30%, #8cc497, #3d6e48 70%); }
+@media (pointer: coarse) and (min-width: 700px) and (min-height: 600px) { .dpad.analogico { width: 176px; height: 176px; } }
+@media (orientation: landscape) and (pointer: coarse) and (max-height: 560px) { .dpad.analogico { width: 128px; height: 128px; } }
+
+/* ---------- Aviso "Vire o celular" (celular em pé) ---------- */
+#virar {
+  position: fixed; inset: 0; z-index: 50; display: none;
+  flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center;
+  padding: 24px; box-sizing: border-box;
+  background: radial-gradient(ellipse at top, var(--fundo-2), var(--fundo) 70%); background-color: var(--fundo);
+}
+#virar p { margin: 0; max-width: 22em; color: var(--texto-suave); font-size: 17px; line-height: 1.4; }
+#virar .titulo-virar { font-family: var(--fonte-titulo); font-size: 30px; color: var(--ouro); }
+#virar .icone-virar { font-size: 72px; line-height: 1; animation: virar 2.4s ease-in-out infinite; }
+@keyframes virar { 0%, 25% { transform: rotate(0deg); } 50%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0deg); } }
+#ficar-em-pe {
+  margin-top: 10px; font: 600 16px var(--fonte-texto); color: var(--texto); background: #2f5638;
+  border: 2px solid var(--borda); border-radius: 10px; padding: 12px 18px; min-height: 48px; cursor: pointer;
+}
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 760px) {
+  body:not(.ficar-em-pe) #virar { display: flex; }
+}
+@media (prefers-reduced-motion: reduce) { #virar .icone-virar { animation: none; transform: rotate(-90deg); } }
 </style></head><body>
 <main id="app">
   <div id="tela">
@@ -443,12 +493,9 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
   </div>
 
   <div id="controles" aria-label="Controles de toque">
-    <div class="dpad">
-      <button class="ctrl" data-botao="cima" aria-label="Cima">▲</button>
-      <button class="ctrl" data-botao="esq" aria-label="Esquerda">◀</button>
-      <span class="ctrl miolo" aria-hidden="true"></span>
-      <button class="ctrl" data-botao="dir" aria-label="Direita">▶</button>
-      <button class="ctrl" data-botao="baixo" aria-label="Baixo">▼</button>
+    <div class="dpad analogico" role="group" aria-label="Analógico: arraste para andar">
+      <div class="base"><span class="marca c">▲</span><span class="marca b">▼</span><span class="marca e">◀</span><span class="marca d">▶</span></div>
+      <div class="bolinha"></div>
     </div>
     <div class="meio">
       <button class="ctrl" data-botao="MENU">Menu</button>
@@ -460,6 +507,12 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
       <button class="ctrl" data-botao="B" aria-label="B: voltar">B</button>
       <button class="ctrl" data-botao="VOAR" id="botao-voar" aria-label="Voar" hidden>Voar</button>
     </div>
+  </div>
+  <div id="virar" role="dialog" aria-label="Vire o celular">
+    <div class="icone-virar" aria-hidden="true">📱</div>
+    <p class="titulo-virar">Vire o celular</p>
+    <p>Deitado, o jogo ocupa a tela toda e os botões ficam nas laterais.</p>
+    <button type="button" id="ficar-em-pe">Jogar em pé mesmo assim</button>
   </div>
   <p id="ajuda-teclado"><kbd>Setas</kbd> andar · <kbd>Espaço</kbd> falar e confirmar · <kbd>Esc</kbd> menu e voltar · <kbd>I</kbd> mochila · <kbd>F</kbd> voar (Super) · <button type="button" class="botao-som" id="botao-som-teclado">♪ Som</button></p>
 </main>
@@ -2455,7 +2508,11 @@ const ROTEIROS = {
 // MOTOR DO JOGO — movimento, diálogos, menus, batalhas e salvamento.
 "use strict";
 
-const TILE = 16, VW = 240, VH = 160;
+const TILE = 16, VH = 160;
+// VW: largura visível (unidades lógicas). Com o celular deitado, js/toque.js aumenta VW_LARGO para a
+// imagem encher a tela: o mapa e as fases mostram mais cenário dos lados. Batalhas e cenas continuam
+// em 240×160 (960×640), centralizadas com OFFX (deslocamento em pixels somado a todo setTransform).
+let VW = 240, VW_LARGO = 240, OFFX = 0;
 const CHAVE_SAVE = "floresta-encantada-v1";
 const VEL_PASSO_BASE = 170; // ms por quadradinho
 const velPasso = () => (E.voando ? 125 : VEL_PASSO_BASE);
@@ -2463,6 +2520,8 @@ const velPasso = () => (E.voando ? 125 : VEL_PASSO_BASE);
 const $ = (s) => document.querySelector(s);
 const tela = $("#jogo");
 const g = tela.getContext("2d");
+const setTransformBase = g.setTransform.bind(g);
+g.setTransform = function (a, b, c, d, e, f) { return setTransformBase(a, b, c, d, e + OFFX, f); };
 g.imageSmoothingEnabled = false;
 
 // ---------------- ESTADO ----------------
@@ -2987,8 +3046,9 @@ function desenharMapa(t) {
   const tx0 = Math.floor(cx / TILE), ty0 = Math.floor(cy / TILE);
   for (let ty = ty0; ty <= ty0 + VH / TILE + 1; ty++) {
     for (let tx = tx0; tx <= tx0 + VW / TILE + 1; tx++) {
-      if (ty < 0 || tx < 0 || ty >= m.grade.length || tx >= m.grade[0].length) continue;
-      desenharTile(g, m.grade[ty][tx], tx * TILE - cx, ty * TILE - cy, tx, ty, t, E.flags);
+      // fora do mapa (tela larga): repete a borda mais próxima, para não aparecer vazio
+      const gy = Math.max(0, Math.min(m.grade.length - 1, ty)), gx = Math.max(0, Math.min(m.grade[0].length - 1, tx));
+      desenharTile(g, m.grade[gy][gx], tx * TILE - cx, ty * TILE - cy, tx, ty, t, E.flags);
     }
   }
   if (m.desenharChao) m.desenharChao(t, cx, cy);
@@ -3516,7 +3576,7 @@ function fimDasCenas() {
   E.cin = null;
 }
 function desenharCinema(t) {
-  const c = E.cin, W = tela.width, H = tela.height;
+  const c = E.cin, W = 960, H = 640; // a área de 960×640 é centralizada por OFFX
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
   if (c && c.desenhar) { c.desenhar(t); return; }
@@ -3592,6 +3652,13 @@ async function voltaParaCasa() {
 // ---------------- LAÇO PRINCIPAL ----------------
 const ORDEM_DIRS = ["cima", "baixo", "esq", "dir"];
 function quadro(t) {
+  // largura da imagem conforme o modo (ver VW_LARGO no começo do arquivo)
+  const largo = E.modo === "mapa" || E.modo === "titulo" || E.modo === "fim" || E.modo === "plataforma";
+  const wTela = Math.round(VW_LARGO * ESC);
+  if (tela.width !== wTela) tela.width = wTela;
+  VW = largo ? VW_LARGO : 240;
+  OFFX = largo ? 0 : Math.round((wTela - 960) / 2);
+  if (OFFX) { setTransformBase(1, 0, 0, 1, 0, 0); g.fillStyle = "#000"; g.fillRect(0, 0, wTela, tela.height); }
   g.setTransform(ESC, 0, 0, ESC, 0, 0);
   g.imageSmoothingEnabled = false;
   processarFila();
@@ -6791,9 +6858,9 @@ function passoMundoP(ent, dt) {
   P.parts = P.parts.filter((p) => p.vida > 0);
   P.efeitos = P.efeitos.filter((f) => P.t - f.t0 < f.dur);
   // câmera
-  const alvoX = c.x + c.w / 2 - 120 + c.dir * 24;
+  const alvoX = c.x + c.w / 2 - VW / 2 + c.dir * 24;
   P.cam.x += (alvoX - P.cam.x) * Math.min(1, dt * 5);
-  P.cam.x = Math.max(0, Math.min(P.W * 16 - 240, P.cam.x));
+  P.cam.x = Math.max(0, Math.min(P.W * 16 - VW, P.cam.x));
   const alvoY = c.y + c.h - 110;
   P.cam.y += (alvoY - P.cam.y) * Math.min(1, dt * 4);
   P.cam.y = Math.max(0, Math.min(P.H * 16 - 160, P.cam.y));
@@ -6965,16 +7032,16 @@ function quadP(folha, id, x, y) {
 
 function desenharFundoP(t) {
   const tema = TEMAS_P[P.F.tema], img = ARTE[tema.fundo];
-  g.fillStyle = "#1a2a3a"; g.fillRect(0, 0, 240, 160);
+  g.fillStyle = "#1a2a3a"; g.fillRect(0, 0, VW, 160);
   if (img) {
-    const z = 1.18, w = 240 * z, h = 160 * z;
-    const px = P.W * 16 > 240 ? P.cam.x / (P.W * 16 - 240) : 0;
+    const z = 1.18, w = Math.max(240 * z, VW * 1.08), h = Math.max(160 * z, w * 160 / 240);
+    const px = P.W * 16 > VW ? P.cam.x / (P.W * 16 - VW) : 0;
     const py = P.H * 16 > 160 ? P.cam.y / (P.H * 16 - 160) : 0;
     g.imageSmoothingEnabled = true;
-    g.drawImage(img, -(w - 240) * px, -(h - 160) * py, w, h);
+    g.drawImage(img, -(w - VW) * px, -(h - 160) * py, w, h);
     g.imageSmoothingEnabled = false;
   }
-  if (tema.veu) { g.fillStyle = tema.veu; g.fillRect(0, 0, 240, 160); }
+  if (tema.veu) { g.fillStyle = tema.veu; g.fillRect(0, 0, VW, 160); }
 }
 
 function desenharCelulaP(ch, cx, cy, x, y, t) {
@@ -7319,9 +7386,9 @@ function desenharPlataforma(t) {
   // eco ao longe: o Siren Head aparece pequeno e clarinho atrás de tudo
   for (const s of P.emissores) {
     const sx = s.x - P.cam.x * 0.6 - 30, sy = 150 - (P.cam.y * 0.3);
-    if (sx > -40 && sx < 280) pePintar(ARTE.siren_m_parado, sx, sy, 0.45, 0.35);
+    if (sx > -40 && sx < VW + 40) pePintar(ARTE.siren_m_parado, sx, sy, 0.45, 0.35);
   }
-  for (let j = 0; j <= 10; j++) for (let i = 0; i <= 15; i++) {
+  for (let j = 0; j <= 10; j++) for (let i = 0; i <= Math.ceil(VW / 16); i++) {
     const cx = cx0 + i, cy = cy0 + j;
     if (cx >= P.W || cy >= P.H) continue;
     const ch = P.mapa[cy][cx];
@@ -7373,7 +7440,7 @@ function textoP(txt, x, y, tam = 7, cor = "#fff", alinha = "left") {
 const MQ_TOQUE_P = matchMedia("(hover: none), (pointer: coarse)");
 function desenharHudP(t) {
   const c = P.jog, h = HEROIS_P[c.heroi];
-  g.fillStyle = "rgba(10,20,30,.45)"; g.fillRect(0, 0, 240, 13);
+  g.fillStyle = "rgba(10,20,30,.45)"; g.fillRect(0, 0, VW, 13);
   for (let i = 0; i < 3; i++) centroPintar(ARTE[i < P.coracoes ? "icone_coracao_cheio" : "icone_coracao_vazio"], 7 + i * 10, 6.5, 0.3);
   centroPintar(ARTE.icone_flor, 40, 6.5, 0.26);
   textoP(`${P.flores}/${P.floresTotal}`, 46, 2.5, 7);
@@ -7392,18 +7459,20 @@ function desenharHudP(t) {
     g.fillStyle = "#ffe066"; g.fillRect(x + 0.5, 4.5, 23 * Math.max(0, c.energia / 1.4), 4);
     textoP("asas", x + 26, 2.5, 6, "#ffe9a0"); x += 46;
   }
-  textoP(P.F.nome, 236, 2.5, 7, "#ffe9a0", "right");
+  // tela larga (celular deitado): o nome vai para o meio, longe dos botões Menu/Som do canto
+  if (VW > 240) textoP(P.F.nome, VW / 2 + 20, 2.5, 7, "#ffe9a0", "left");
+  else textoP(P.F.nome, 236, 2.5, 7, "#ffe9a0", "right");
   // poderes e recarga
   const p2 = poder2Atual();
   // No toque os botões já mostram o nome do poder; a linha de ajuda fica só para o teclado.
   if (!MQ_TOQUE_P.matches) {
     const linha = textoControlesP(false);
-    g.fillStyle = "rgba(10,20,30,.45)"; g.fillRect(0, 150, 240, 10);
-    textoP(linha, 120, 151.5, 5.2, "#e9f3e2", "center");
+    g.fillStyle = "rgba(10,20,30,.45)"; g.fillRect(0, 150, VW, 10);
+    textoP(linha, VW / 2, 151.5, 5.2, "#e9f3e2", "center");
   }
   if (p2 && (P.cd.poder2 || 0) > P.t) {
     const f = Math.max(0, (P.cd.poder2 - P.t)) ;
-    textoP(NOME_PODER2[p2] + " em " + Math.ceil(f) + "…", 236, 141, 5.2, "#cfe3ff", "right");
+    textoP(NOME_PODER2[p2] + " em " + Math.ceil(f) + "…", VW - 4, 141, 5.2, "#cfe3ff", "right");
   }
   if (P.revelaAte > P.t) textoP("Magia revelada: " + Math.ceil(P.revelaAte - P.t), 4, 141, 5.2, "#ffe9a0");
   if (P.nevoaAte > P.t) textoP("Escondido na névoa: " + Math.ceil(P.nevoaAte - P.t), 4, 141, 5.2, "#ffe9a0");
@@ -7522,7 +7591,9 @@ ROTEIROS.entrar_clareira = async function (J) {
   // (antes usava cqw no próprio #tela, que na prática media a largura da janela e
   //  deixava o texto enorme com o celular deitado)
   function ajustarFonte() {
-    const w = tela.getBoundingClientRect().width;
+    const r = tela.getBoundingClientRect();
+    // pela largura de uma imagem 3:2 que caberia na tela (deitado, a tela é bem mais larga que 3:2)
+    const w = Math.min(r.width, r.height > 0 && r.width / r.height > 1.5 ? r.height * 1.5 : r.width);
     const fs = Math.max(12, Math.min(19, w * 0.025));
     tela.style.setProperty("--fs", fs.toFixed(2) + "px");
   }
@@ -7530,7 +7601,7 @@ ROTEIROS.entrar_clareira = async function (J) {
   addEventListener("resize", ajustarFonte);
   ajustarFonte();
 
-  // ---------- Direcional: uma área só, a direção segue o dedo ----------
+  // ---------- Analógico: base redonda, a bolinha e a direção seguem o dedo ----------
   const dpad = document.querySelector(".dpad");
   const DIRS = ["cima", "baixo", "esq", "dir"];
   const botoesDir = {};
@@ -7568,6 +7639,17 @@ ROTEIROS.entrar_clareira = async function (J) {
     if (a < 67.5 || a > 292.5) s.add("dir");
     return s;
   }
+  const bolinha = dpad && dpad.querySelector(".bolinha");
+  function moverBolinha(e) {
+    if (!bolinha) return;
+    if (!e) { bolinha.style.transform = ""; dpad.classList.remove("ativo"); return; }
+    const r = dpad.getBoundingClientRect();
+    let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    const max = r.width * 0.3, d = Math.hypot(dx, dy);
+    if (d > max) { dx = dx / d * max; dy = dy / d * max; }
+    bolinha.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+    dpad.classList.add("ativo");
+  }
   if (dpad) {
     dpad.addEventListener("pointerdown", (e) => {
       e.preventDefault();
@@ -7575,16 +7657,16 @@ ROTEIROS.entrar_clareira = async function (J) {
       Som.iniciar();
       dedo = e.pointerId;
       try { dpad.setPointerCapture(e.pointerId); } catch (_) {}
-      aplicar(direcoes(e));
+      aplicar(direcoes(e)); moverBolinha(e);
     });
-    dpad.addEventListener("pointermove", (e) => { if (e.pointerId === dedo) { e.preventDefault(); aplicar(direcoes(e)); } });
-    const soltar = (e) => { if (e.pointerId !== dedo) return; dedo = null; aplicar(new Set()); };
+    dpad.addEventListener("pointermove", (e) => { if (e.pointerId === dedo) { e.preventDefault(); aplicar(direcoes(e)); moverBolinha(e); } });
+    const soltar = (e) => { if (e.pointerId !== dedo) return; dedo = null; aplicar(new Set()); moverBolinha(null); };
     dpad.addEventListener("pointerup", soltar);
     dpad.addEventListener("pointercancel", soltar);
     dpad.addEventListener("lostpointercapture", soltar);
     dpad.addEventListener("contextmenu", (e) => e.preventDefault());
   }
-  addEventListener("blur", () => { dedo = null; aplicar(new Set()); });
+  addEventListener("blur", () => { dedo = null; aplicar(new Set()); moverBolinha(null); });
   document.addEventListener("visibilitychange", () => { if (document.hidden) { dedo = null; aplicar(new Set()); segurando.clear(); } });
 
   // ---------- Modo atual no <body> (o CSS muda o layout nas fases) ----------
@@ -7643,10 +7725,10 @@ ROTEIROS.entrar_clareira = async function (J) {
   function textoToque(t) {
     if (!ehToque()) return t;
     return String(t)
-      .replace("Ande com as setas. Fale e examine com Espaço ou o botão A.", "Ande com o direcional. Fale e examine com o botão A.")
+      .replace("Ande com as setas. Fale e examine com Espaço ou o botão A.", "Ande com o analógico. Fale e examine com o botão A.")
       .replace("aperte F no teclado ou o botão Voar", "aperte o botão Voar")
       .replace(/\(F\)/g, "(botão Voar)")
-      .replace("aperte as setas na ordem mostrada", "aperte as setas do direcional na ordem mostrada");
+      .replace("aperte as setas na ordem mostrada", "empurre o analógico na ordem das setas");
   }
   if (typeof dica === "function") {
     const dicaMapa = dica;
@@ -7669,7 +7751,7 @@ ROTEIROS.entrar_clareira = async function (J) {
         const b1 = "botão " + (CURTO_PODER[h.poder] || "B");
         const b2 = "botão " + ((p2 && CURTO_PODER2[p2]) || "Poder 2");
         txt = String(txt)
-          .replace(/Setas para andar, Espaço ou A para pular/g, "Direcional para andar, botão Pular para pular")
+          .replace(/Setas para andar, Espaço ou A para pular/g, "Analógico para andar, botão Pular para pular")
           .replace(/Aperte X \(botão B\)/g, "Aperte o " + b1)
           .replace(/X ou botão B/g, b1)
           .replace(/\(X ou B\)/g, "(" + b1 + ")")
@@ -7680,15 +7762,30 @@ ROTEIROS.entrar_clareira = async function (J) {
     };
   }
 
-  // ---------- Dica de virar o celular nas fases ----------
-  let avisouVirar = false;
-  function aoEntrarFase() {
-    if (avisouVirar || !ehToque()) return;
-    if (matchMedia("(orientation: portrait) and (max-width: 760px)").matches) {
-      avisouVirar = true;
-      setTimeout(() => { if (E.modo === "plataforma" && typeof dicaP === "function") dicaP("Dica: deite o celular para ver a fase maior."); }, 1200);
+  // ---------- Aviso "Vire o celular" (o CSS mostra com o celular em pé) ----------
+  function aoEntrarFase() {}
+  const ficar = document.querySelector("#ficar-em-pe");
+  try { if (sessionStorage.getItem("ficar-em-pe")) document.body.classList.add("ficar-em-pe"); } catch (_) {}
+  if (ficar) ficar.addEventListener("click", () => {
+    document.body.classList.add("ficar-em-pe");
+    try { sessionStorage.setItem("ficar-em-pe", "1"); } catch (_) {}
+    Som.iniciar();
+  });
+
+  // ---------- Tela larga com o celular deitado: o mapa e as fases enchem a tela ----------
+  const mqDeitado = matchMedia("(orientation: landscape) and (pointer: coarse) and (max-height: 560px)");
+  function ajustarLargura() {
+    let vw = 240;
+    if (mqDeitado.matches) {
+      const r = tela.getBoundingClientRect();
+      if (r.height > 0) vw = Math.max(240, Math.min(400, Math.round(160 * r.width / r.height)));
     }
+    if (typeof VW_LARGO !== "undefined" && VW_LARGO !== vw) VW_LARGO = vw;
   }
+  if (typeof ResizeObserver === "function") new ResizeObserver(ajustarLargura).observe(tela);
+  addEventListener("resize", ajustarLargura);
+  addEventListener("orientationchange", () => setTimeout(ajustarLargura, 300));
+  ajustarLargura();
 
   // ---------- Vibração ao levar dano (Android; o iPhone não vibra pelo navegador) ----------
   function vibrar(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (_) {} }
