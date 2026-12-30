@@ -1,0 +1,13 @@
+{
+  "appId": "com.florestaencantada.godofredo",
+  "appName": "Godofredo",
+  "webDir": "www",
+  "backgroundColor": "#0f2119",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0f2119",
+    "scrollEnabled": false,
+    "allowsLinkPreview": false,
+    "limitsNavigationsToAppBoundDomains": false
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "godofredo-floresta-encantada-ios",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "preparar": "node preparar.mjs && npx cap sync ios",
+    "abrir": "npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  }
+}
