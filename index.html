@@ -8469,22 +8469,29 @@ ROTEIROS.entrar_clareira = async function (J) {
   }
   // Perto do centro não aperta nada. Nas fases de aventura há diagonais (correr e pular juntos),
   // mas a fatia de "cima" (que também é pulo) é mais estreita, para quem só quer correr não pular sem querer.
+  let fatiaMapa = null;
   function direcoes(e) {
     const r = dpad.getBoundingClientRect();
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     const dx = e.clientX - cx, dy = e.clientY - cy;
     const s = new Set();
-    if (Math.hypot(dx, dy) < r.width * 0.11) return s;
+    if (Math.hypot(dx, dy) < r.width * 0.15) { fatiaMapa = null; return s; }
     const ang = Math.atan2(-dy, dx) * 180 / Math.PI; // 0 = direita, 90 = cima
     const a = (ang + 360) % 360;
     const plataforma = typeof E !== "undefined" && E.modo === "plataforma";
     const andandoNoMapa = typeof E !== "undefined" && E.modo === "mapa" && !ouvintes.length && !E.ocupado;
     if (andandoNoMapa) {
-      // (2026-12-31) no mapa o analógico também anda na diagonal: 8 fatias de 45°
-      if (a >= 22.5 && a < 157.5) s.add("cima");
-      if (a >= 202.5 && a < 337.5) s.add("baixo");
-      if (a >= 112.5 && a < 247.5) s.add("esq");
-      if (a < 67.5 || a >= 292.5) s.add("dir");
+      // (2026-12-31) no mapa o analógico anda na diagonal, mas as 4 direções retas têm fatias largas (66°)
+      // e as diagonais estreitas (24°): com 8 fatias iguais, um dedo um pouquinho torto já virava diagonal
+      // e o Godofredo ziguezagueava. Também segura a fatia atual até o dedo passar 9° da borda.
+      const meio = (i) => i * 45, larg = (i) => (i % 2 ? 12 : 33);
+      const dentro = (i, folga) => { let d = Math.abs(((a - meio(i)) % 360 + 540) % 360 - 180); return d <= larg(i) + folga; };
+      let fat = (fatiaMapa !== null && dentro(fatiaMapa, 9)) ? fatiaMapa : -1;
+      if (fat < 0) for (let i = 0; i < 8; i++) if (dentro(i, 0)) { fat = i; break; }
+      if (fat < 0) fat = Math.round(a / 45) % 8;
+      fatiaMapa = fat;
+      const NOMES = [["dir"], ["dir", "cima"], ["cima"], ["cima", "esq"], ["esq"], ["esq", "baixo"], ["baixo"], ["baixo", "dir"]];
+      for (const n of NOMES[fat]) s.add(n);
       return s;
     }
     if (!plataforma) {
@@ -8520,7 +8527,7 @@ ROTEIROS.entrar_clareira = async function (J) {
       aplicar(direcoes(e)); moverBolinha(e);
     });
     dpad.addEventListener("pointermove", (e) => { if (e.pointerId === dedo) { e.preventDefault(); aplicar(direcoes(e)); moverBolinha(e); } });
-    const soltar = (e) => { if (e.pointerId !== dedo) return; dedo = null; aplicar(new Set()); moverBolinha(null); };
+    const soltar = (e) => { if (e.pointerId !== dedo) return; dedo = null; fatiaMapa = null; window.__dpadSolto = performance.now(); aplicar(new Set()); moverBolinha(null); };
     dpad.addEventListener("pointerup", soltar);
     dpad.addEventListener("pointercancel", soltar);
     dpad.addEventListener("lostpointercapture", soltar);
@@ -8909,7 +8916,17 @@ ROTEIROS.entrar_clareira = async function (J) {
     return null;
   }
   function parar() { rota = null; alvoObj = null; }
-  cv.addEventListener("pointerdown", (ev) => {
+  // (31/12, Valmir: "direcional difícil de controlar") tocar para andar só vale como toque rápido e parado
+  // na tela, nunca enquanto o dedo está no analógico nem logo depois de soltá-lo; antes qualquer
+  // encostada do dedo na tela criava uma rota que disputava com o direcional.
+  let toqueIni = null;
+  cv.addEventListener("pointerdown", (ev) => { toqueIni = { x: ev.clientX, y: ev.clientY, t: performance.now(), id: ev.pointerId }; });
+  cv.addEventListener("pointerup", (ev) => {
+    const ti = toqueIni; toqueIni = null;
+    if (!ti || ti.id !== ev.pointerId) return;
+    if (performance.now() - ti.t > 350 || Math.hypot(ev.clientX - ti.x, ev.clientY - ti.y) > 14) return;
+    if (document.querySelector(".dpad.ativo") || ORDEM_DIRS.some((k) => segurando.has(k))) return;
+    if (performance.now() - (window.__dpadSolto || 0) < 700) return;
     if (E.modo !== "mapa" || E.ocupado || ouvintes.length || document.body.classList.contains("cinema")) return;
     const p = pontoNoMundo(ev); if (!p) return;
     const tx = Math.floor(p.x / 16), ty = Math.floor(p.y / 16), j = E.jog;
