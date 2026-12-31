@@ -7416,6 +7416,8 @@ function passoMundoP(ent, dt) {
   for (const k of P.canhoes) {
     if (!k.vivo) continue;
     const d = k.x - c.x;
+    // (31/12, Valmir) o herói passava por dentro do Capitão: agora, ao chegar perto, ele sai correndo
+    if (Math.abs(k.x + 8 - (c.x + c.w / 2)) < 56 && Math.abs(k.y - (c.y + c.h)) < 40) { espantarKanko(k); continue; }
     if (d > -8 && d < 15 * 16 && P.t >= k.prox) {
       k.prox = P.t + 2.3; k.atira = P.t + 0.3;
       Som.efeito("bolha");
@@ -7499,7 +7501,7 @@ function passoMundoP(ent, dt) {
 
 function espantarKanko(k) {
   if (!k.vivo) return;
-  k.vivo = false; k.foge = P.t;
+  k.vivo = false; k.foge = P.t; k.fx = k.x;
   Som.efeito("risada");
   dicaP("Capitão Kanko: Isso é injustiça mágica!… Eu volto!");
 }
@@ -8204,7 +8206,18 @@ function desenharPlataforma(t) {
   for (const k of P.canhoes) {
     const x = k.x + 8 - P.cam.x, y = k.y - P.cam.y;
     if (k.vivo) pePintar(artP(k.atira > P.t ? "pose_kanko_canhao" : "pose_kanko_p0", true), x, y, 0.62);
-    else { const d = (P.t - k.foge) * 110, a = Math.max(0, 1 - (P.t - k.foge) / 1.6); if (a > 0) pePintar(artP("pose_kanko_anda1", false), x + d, y, 0.62, a); }
+    else { // foge correndo para a frente: passos alternados, pulinho a cada passada e poeira
+      const tt = P.t - k.foge, a = Math.max(0, 1 - Math.max(0, tt - 1.6) / 0.8);
+      if (a > 0) {
+        const r = Math.max(0, tt - 0.15), d = tt < 0.15 ? -tt * 10 : -5 + r * 240 + r * r * 160, q = Math.floor(tt / 0.09) % 2, pulo = Math.abs(Math.sin(tt / 0.09 * Math.PI)) * 2.5;
+        if (tt < 0.15) pePintar(artP("pose_kanko_bravo", true) || artP("pose_kanko_p0", true), x - 4 + Math.sin(tt * 60) * 1.5, y, 0.62, a); // susto
+        else {
+          pePintar(artP(q ? "pose_kanko_anda1" : "pose_kanko_anda2", false), x + d, y - pulo, 0.62, a);
+          for (let i = 1; i <= 3; i++) { const pt = tt - i * 0.09; if (pt < 0.15) continue;
+            g.fillStyle = `rgba(200,170,130,${0.45 * a * (1 - i / 4)})`; const rp = pt - 0.15; g.beginPath(); g.arc(x - 5 + rp * 240 + rp * rp * 160 - 6 - i * 2, y - 1 - i, 2 + i, 0, 7); g.fill(); }
+        }
+      }
+    }
   }
   // amigos que já passaram a vez (fase 10)
   for (const q of P.parados) {
@@ -10379,54 +10392,107 @@ function ajudantesNoMapa(t) {
   });
   return out;
 }
+// sombrinha de vilão (criada para o jogo): fumacinha escura da Melka com olhos bravos
+function pintarSombraVilao(x, y, t, a, k) {
+  const s = Math.sin(t / 130 + k) * 0.8;
+  g.fillStyle = `rgba(0,0,0,${0.22 * a})`; g.beginPath(); g.ellipse(x, y + 7, 6, 1.4, 0, 0, 7); g.fill();
+  for (let i = 0; i < 3; i++) { // rabinho de fumaça
+    g.fillStyle = `rgba(70,30,90,${(0.5 - i * 0.14) * a})`; g.beginPath(); g.arc(x + Math.sin(t / 200 + i + k) * 2, y + 4 + i * 2.5, 3.6 - i, 0, 7); g.fill(); }
+  g.fillStyle = `rgba(40,16,58,${a})`; g.beginPath(); g.ellipse(x, y, 6.4 + s * 0.4, 5.6 - s * 0.3, 0, 0, 7); g.fill();
+  g.fillStyle = `rgba(110,50,140,${a})`; g.beginPath(); g.ellipse(x - 1, y - 1, 4.6, 3.6, 0, 0, 7); g.fill();
+  for (let i = -1; i <= 1; i += 2) { g.fillStyle = `rgba(150,70,180,${a})`; g.beginPath(); g.moveTo(x + i * 3, y - 4); g.lineTo(x + i * 5.5, y - 8); g.lineTo(x + i * 5.5, y - 3); g.fill(); } // chifrinhos
+  g.fillStyle = `rgba(255,220,60,${a})`; g.fillRect(R(x - 3.2), R(y - 1.2), 2, 1.5); g.fillRect(R(x + 1.2), R(y - 1.2), 2, 1.5);
+  g.fillStyle = `rgba(40,16,58,${a})`; g.fillRect(R(x - 3.5), R(y - 2.2), 2.5, 0.9); g.fillRect(R(x + 1), R(y - 2.2), 2.5, 0.9); // sobrancelha brava
+}
+function estrelaPix(x, y, r, cor, a) {
+  g.fillStyle = `rgba(${cor},${a})`; g.beginPath();
+  for (let i = 0; i < 10; i++) { const an = i / 10 * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(an) * rr, y + Math.sin(an) * rr); }
+  g.fill();
+}
 function desenharAjudantes(t) {
-  const lista = ajudantesNoMapa(t); if (!lista.length) { ajudaEstado.raios.length = 0; return; }
+  const lista = ajudantesNoMapa(t), st = ajudaEstado;
+  st.viloes = st.viloes || []; st.golpes = st.golpes || []; st.puf = st.puf || [];
+  if (!lista.length) { st.viloes.length = 0; st.golpes.length = 0; return; }
   const cx = E.cam.x, cy = E.cam.y, j = E.jog;
   const prog = j.movendo ? Math.min(1, (performance.now() - j.t0) / velPasso()) : 1;
   const jx = (j.de && j.movendo ? j.de.x + (j.x - j.de.x) * prog : j.x) * 16 + 8, jy = (j.de && j.movendo ? j.de.y + (j.y - j.de.y) * prog : j.y) * 16 + 6;
+  const dt = Math.min(50, t - (st.ult || t)); st.ult = t;
+  const naTela = lista.filter((a) => a.x - cx > -10 && a.x - cx < VW + 10 && a.y - cy > 0 && a.y - cy < VH + 20);
+  // aparece uma sombrinha de vilão perto de um amigo; ele parte para cima dela
+  if (!E.ocupado && naTela.length && st.viloes.length < 2 && t > (st.proxVilao || 0)) {
+    st.proxVilao = t + 2200 + Math.random() * 2000;
+    const quem = naTela[Math.floor(Math.random() * naTela.length)], an = Math.random() * Math.PI * 2, d = 40 + Math.random() * 26;
+    const vx0 = Math.max(cx + 12, Math.min(cx + VW - 12, quem.x + Math.cos(an) * d)), vy0 = Math.max(cy + 16, Math.min(cy + VH - 12, quem.y - 10 + Math.sin(an) * d * 0.6));
+    st.viloes.push({ x: vx0, y: vy0, t0: t, quem: quem.id, k: Math.random() * 9, ataca: t + 700 + Math.random() * 400 });
+  }
   g.save();
   for (const a of lista) {
     const x = a.x - cx, y = a.y - cy, cor = corAjuda(a.nome), tipo = AJUDA_TIPO[a.nome], k = (a.id.length * 7 + a.x) % 10;
     if (x < -30 || x > VW + 30 || y < -40 || y > VH + 40) continue;
-    if (tipo === "luz") {
-      const b = (Math.sin(t / 420 + k) + 1) / 2, gr = g.createRadialGradient(x, y - a.alto / 2, 0, x, y - a.alto / 2, 15);
-      gr.addColorStop(0, `rgba(${cor},${0.3 + b * 0.2})`); gr.addColorStop(1, `rgba(${cor},0)`);
+    const golpe = st.golpes.find((q) => q.quem === a.id && t - q.t0 < 300);
+    if (tipo === "luz") { // aura de luz, mais forte na hora do golpe
+      const b = golpe ? 1 : (Math.sin(t / 420 + k) + 1) / 2, gr = g.createRadialGradient(x, y - a.alto / 2, 0, x, y - a.alto / 2, 15);
+      gr.addColorStop(0, `rgba(${cor},${0.22 + b * 0.25})`); gr.addColorStop(1, `rgba(${cor},0)`);
       g.fillStyle = gr; g.beginPath(); g.arc(x, y - a.alto / 2, 15, 0, 7); g.fill();
-      for (let i = 0; i < 6; i++) { const f = ((t / 1400 + i / 6 + k / 10) % 1), sx = x + Math.sin(i * 2.3 + t / 500) * 8, sy = y - 4 - f * (a.alto + 8);
-        g.fillStyle = `rgba(255,255,220,${Math.sin(f * Math.PI)})`; g.fillRect(R(sx), R(sy), 1.5, 1.5); }
     } else if (tipo === "musica") {
-      for (let i = 0; i < 2; i++) { const f = ((t / 1800 + i / 2 + k / 10) % 1);
-        notaPix(x + 6 + f * 8 + Math.sin(f * 9) * 2, y - a.alto + 4 - f * 12, cor, Math.sin(f * Math.PI)); }
-      g.strokeStyle = `rgba(255,255,255,${0.35 + Math.sin(t / 300) * 0.15})`; g.lineWidth = 0.75; // redemoinho de vento
+      g.strokeStyle = `rgba(255,255,255,${0.35 + Math.sin(t / 300) * 0.15})`; g.lineWidth = 0.75;
       g.beginPath(); g.arc(x - 7, y - 4, 3 + Math.sin(t / 200) * 0.8, t / 160, t / 160 + 4); g.stroke();
-    } else if (tipo === "guarda") {
-      const ciclo = (t + k * 300) % 2600; // marretada no chão vigiando a área
-      if (ciclo < 420) { const f = ciclo / 420;
-        g.strokeStyle = `rgba(255,240,200,${1 - f})`; g.lineWidth = 1; g.beginPath(); g.ellipse(x + 7, y - 1, 3 + f * 7, 1 + f * 2.5, 0, 0, 7); g.stroke();
-        for (let i = 0; i < 3; i++) { g.fillStyle = `rgba(255,230,120,${1 - f})`; g.fillRect(R(x + 7 + (i - 1) * (3 + f * 6)), R(y - 3 - f * 6 - (i === 1 ? 2 : 0)), 1.5, 1.5); } }
-    } else {
-      for (let i = 0; i < 2; i++) { const f = ((t / 2000 + i / 2 + k / 10) % 1);
-        coracaoPix(x + Math.sin(f * 6 + i * 3) * 5, y - a.alto - f * 12, cor, Math.sin(f * Math.PI) * 0.95); }
     }
-    // raio de energia que chega no Godofredo
-    const perto = Math.hypot(a.x - jx, a.y - jy) < 16 * 9;
-    if (perto && !E.ocupado && !j.oculto && t > (ajudaEstado.prox[a.id] || 0)) {
-      if (ajudaEstado.prox[a.id]) ajudaEstado.raios.push({ x0: a.x, y0: a.y - a.alto / 2, p: 0, cor, t0: t });
-      ajudaEstado.prox[a.id] = t + (a.seg ? 6500 : 3800) + Math.random() * 2500;
+    if (golpe) { const f = (t - golpe.t0) / 300; // clarão de quem ataca
+      g.strokeStyle = `rgba(255,255,230,${1 - f})`; g.lineWidth = 1.2; g.beginPath(); g.arc(x, y - a.alto / 2, 5 + f * 12, 0, 7); g.stroke(); }
+  }
+  // sombrinhas: chegam tremendo, vão na direção do Godofredo, e levam o golpe
+  for (const v of st.viloes) {
+    const quem = lista.find((a) => a.id === v.quem);
+    if (!quem) { v.morto = true; continue; }
+    const dx = jx - v.x, dy = jy - v.y, d = Math.hypot(dx, dy) || 1;
+    if (d > 20) { v.x += dx / d * dt * 0.012; v.y += dy / d * dt * 0.012; }
+    if (!v.atacado && t > v.ataca) {
+      v.atacado = true;
+      st.golpes.push({ quem: quem.id, tipo: AJUDA_TIPO[quem.nome], cor: corAjuda(quem.nome), x0: quem.x + (quem.nome === "champulinho" ? 8 : 0), y0: quem.y - (quem.nome === "champulinho" ? 2 : quem.alto / 2), alvo: v, t0: t, dur: AJUDA_TIPO[quem.nome] === "musica" ? 260 : 480 });
+    }
+    const nasc = Math.min(1, (t - v.t0) / 300);
+    pintarSombraVilao(R(v.x - cx + (nasc < 1 ? Math.sin(t / 20) * 1.5 : 0)), R(v.y - cy), t, nasc, v.k);
+  }
+  // os golpes de cada um, do jeito dele
+  for (const q of st.golpes) {
+    const f = Math.min(1, (t - q.t0) / q.dur), x1 = q.alvo.x, y1 = q.alvo.y;
+    const X = (u) => q.x0 + (x1 - q.x0) * u - cx, Y = (u, arco) => q.y0 + (y1 - q.y0) * u - Math.sin(u * Math.PI) * arco - cy;
+    if (q.tipo === "luz") { // estrela de luz girando
+      for (let s = 5; s >= 1; s--) { const u = Math.max(0, f - s * 0.05); g.fillStyle = `rgba(${q.cor},${0.6 - s * 0.1})`; g.beginPath(); g.arc(X(u), Y(u, 12), 2.4 - s * 0.3, 0, 7); g.fill(); }
+      g.save(); g.translate(X(f), Y(f, 12)); g.rotate(t / 60); estrelaPix(0, 0, 4.2, "255,250,190", 1); g.restore();
+    } else if (q.tipo === "musica") { // Super Ferrão: dardo dourado reto e rápido
+      const ang = Math.atan2(y1 - q.y0, x1 - q.x0);
+      g.save(); g.translate(X(f), Y(f, 0)); g.rotate(ang);
+      g.fillStyle = "rgba(255,230,120,0.5)"; g.fillRect(-14, -0.6, 12, 1.2);
+      g.fillStyle = "#3a2a10"; g.beginPath(); g.moveTo(4, 0); g.lineTo(-3, -1.6); g.lineTo(-3, 1.6); g.fill();
+      g.fillStyle = "#ffd23f"; g.fillRect(-6, -0.9, 4, 1.8); g.restore();
+    } else if (q.tipo === "guarda") { // marretada no chão: onda que corre pelo chão até a sombra
+      const gx = X(f), gy = q.y0 + (y1 + 7 - q.y0) * f - cy;
+      g.strokeStyle = `rgba(255,240,200,${1 - f * 0.4})`; g.lineWidth = 1.4; g.beginPath(); g.ellipse(gx, gy, 4 + f * 3, 1.6 + f, 0, 0, 7); g.stroke();
+      for (let i = 0; i < 3; i++) { g.fillStyle = "rgba(170,130,80,0.8)"; g.fillRect(R(gx - 4 + i * 4), R(gy - 2 - ((t / 40 + i * 3) % 4)), 1.5, 1.5); }
+      if (t - q.t0 < 160) { const a0 = 1 - (t - q.t0) / 160; g.fillStyle = `rgba(255,230,120,${a0})`; for (let i = 0; i < 5; i++) { const an = -Math.PI * (i + 0.5) / 5; g.fillRect(R(q.x0 - cx + Math.cos(an) * 7), R(q.y0 - cy + Math.sin(an) * 5), 1.5, 1.5); } }
+    } else { // magia da família: bolinha na cor de cada um
+      for (let s = 7; s >= 1; s--) { const u = Math.max(0, f - s * 0.04); g.fillStyle = `rgba(${q.cor},${0.75 - s * 0.09})`; g.beginPath(); g.arc(X(u), Y(u, 16), 3 - s * 0.3, 0, 7); g.fill(); }
+      g.fillStyle = "#fffbe8"; g.beginPath(); g.arc(X(f), Y(f, 16), 2, 0, 7); g.fill();
+    }
+    if (f >= 1 && !q.feito) {
+      q.feito = true; q.alvo.morto = true;
+      st.puf.push({ x: x1, y: y1, t0: t, cor: q.cor });
+      if (Math.hypot(x1 - jx, y1 - jy) < 16 * 8) Som.efeito("plim");
     }
   }
-  for (const r of ajudaEstado.raios) {
-    r.p = Math.min(1, (t - r.t0) / 650);
-    const pos = (q) => [r.x0 + (jx - r.x0) * q, r.y0 + (jy - r.y0) * q - Math.sin(q * Math.PI) * 14];
-    for (let s = 6; s >= 0; s--) { const [x, y] = pos(Math.max(0, r.p - s * 0.04));
-      g.fillStyle = `rgba(${r.cor},${0.85 - s * 0.12})`; g.beginPath(); g.arc(x - cx, y - cy, 2.2 - s * 0.25, 0, 7); g.fill(); }
-    if (r.p >= 1 && !r.feito) { r.feito = true; ajudaEstado.chegou = t; ajudaEstado.corChegou = r.cor; }
+  // sombra desfeita: fumacinha que se espalha e estrelinhas
+  for (const p of st.puf) {
+    const f = (t - p.t0) / 550, a = 1 - f, x = p.x - cx, y = p.y - cy;
+    for (let i = 0; i < 6; i++) { const an = i / 6 * Math.PI * 2, r = 3 + f * 12; g.fillStyle = `rgba(90,50,110,${0.55 * a})`; g.beginPath(); g.arc(x + Math.cos(an) * r, y + Math.sin(an) * r * 0.7, 3 - f * 2, 0, 7); g.fill(); }
+    g.strokeStyle = `rgba(${p.cor},${a})`; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 3 + f * 14, 0, 7); g.stroke();
+    for (let i = 0; i < 4; i++) { const an = i / 4 * Math.PI * 2 + 0.6; estrelaPix(x + Math.cos(an) * (5 + f * 14), y + Math.sin(an) * (5 + f * 14), 2.2, "255,250,200", a); }
+    if (f < 0.25) { g.fillStyle = "#fff"; g.font = "bold 7px sans-serif"; g.textAlign = "center"; g.fillText("POF!", x, y - 9 - f * 10); }
   }
-  ajudaEstado.raios = ajudaEstado.raios.filter((r) => !r.feito);
-  const dc = t - ajudaEstado.chegou; // brilho rápido no Godofredo quando a energia chega
-  if (dc < 500) { const a = 1 - dc / 500, x = jx - cx, y = jy - cy;
-    g.strokeStyle = `rgba(${ajudaEstado.corChegou},${a})`; g.lineWidth = 1.2; g.beginPath(); g.arc(x, y + 2, 5 + (1 - a) * 10, 0, 7); g.stroke();
-    for (let i = 0; i < 5; i++) { const an = i / 5 * 6.28 + dc / 200; g.fillStyle = `rgba(255,252,220,${a})`; g.fillRect(R(x + Math.cos(an) * (6 + dc / 40)), R(y + 2 + Math.sin(an) * (6 + dc / 40)), 1.5, 1.5); } }
+  st.viloes = st.viloes.filter((v) => !v.morto && t - v.t0 < 6000);
+  st.golpes = st.golpes.filter((q) => !q.feito);
+  st.puf = st.puf.filter((p) => t - p.t0 < 550);
   g.restore();
 }
 {
