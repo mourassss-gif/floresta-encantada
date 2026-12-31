@@ -7826,8 +7826,12 @@ function spriteHeroiP(c, t) {
     if ((c.felizAte > P.t || P.acabou) && c.chao && Math.abs(c.vx) < 10) return { img: artP("sg_feliz" + (Math.floor(t / 160) % 3), esp), e: 0.8 };
     if (c.voando || (!c.chao && c.vy < -20 && c.voouAntes)) return { img: artP("sg_voa_lado" + (Math.floor(t / 90) % 8), esp), e: 0.92 };
     if (!c.chao) return { img: artP(c.vy < 0 ? "sg_lado2" : "sg_lado6", esp), e: 0.92 };
-    if (Math.abs(c.vx) > 10) return { img: artP("sg_lado" + (Math.floor(c.passo / 5) % 8), esp), e: 0.92 };
-    return { img: artP("sg_lado0", esp), e: 0.92 };
+    // (31/12) o quadro 0 é a pose parada: fora do ciclo de passos (dava um tranco); ritmo um pouco
+    // mais calmo e cada quadro recentrado pela cabeça para o corpo não escorregar
+    const CAB_SG = [8, 12.5, 12.5, 11, 14, 12, 13, 12];
+    const alinha = (i) => (12 - CAB_SG[i]) * (esp ? -1 : 1);
+    if (Math.abs(c.vx) > 10) { const i = 1 + (Math.floor(c.passo / 6.5) % 7); return { img: artP("sg_lado" + i, esp), e: 0.92, dx: alinha(i) }; }
+    return { img: artP("sg_lado0", esp), e: 0.92, dx: alinha(0) };
   }
   return { img: artP(h.quadros[0], esp), e: 1 };
 }
@@ -7868,7 +7872,7 @@ function desenharHeroiP(c, t, alpha = 1) {
 
   if (c.heroi === "super") {
     const s = spriteHeroiP(c, t);
-    g.save(); g.translate(R(x), R(y + bob)); g.rotate(giro); g.scale(sx, sy);
+    g.save(); g.translate(R(x + (s.dx || 0) * s.e / ESC), R(y + bob)); g.rotate(giro); g.scale(sx, sy);
     pePintar(s.img, 0, 0, s.e, a); g.restore();
   } else {
     // quadro: asas batendo quando parado ou no ar; careta sempre no quadro 0
@@ -9066,10 +9070,15 @@ function desenharClima(t, cx, cy) {
   }
   if (c.libelulas) {
     for (let i = 0; i < 2; i++) {
-      const x = VW * (0.3 + i * 0.4) + Math.sin(s * 0.9 + i * 3) * 30 + Math.sin(s * 5 + i) * 2;
-      const y = 4.6 * 16 - cy + Math.cos(s * 0.7 + i) * 10;
-      g.fillStyle = "rgba(220,240,255,.7)"; g.fillRect(x - 2, y - 0.5, 4, 0.75);
-      g.fillStyle = "#3aa0d8"; g.fillRect(x - 0.4, y - 1.5, 0.8, 3.5);
+      // (31/12) libélulas presas ao mundo (antes andavam junto com a tela) e com cara de libélula
+      const vx = Math.cos(s * 0.9 + i * 3), x = (6 + i * 9) * 16 + Math.sin(s * 0.9 + i * 3) * 34 - cx;
+      const y = 4.4 * 16 - cy + Math.cos(s * 0.7 + i) * 8 + Math.sin(s * 6 + i) * 0.6;
+      const d = vx >= 0 ? 1 : -1, bate = Math.sin(s * 40 + i) > 0;
+      g.fillStyle = `rgba(225,245,255,${bate ? 0.75 : 0.4})`;
+      g.beginPath(); g.ellipse(x - d * 0.5, y - 1.3, 2.4, bate ? 0.9 : 0.5, -0.25 * d, 0, 7); g.fill();
+      g.beginPath(); g.ellipse(x + d * 0.8, y - 1.2, 2.2, bate ? 0.8 : 0.45, 0.25 * d, 0, 7); g.fill();
+      g.fillStyle = "#2f86c4"; g.fillRect(d > 0 ? x - 4 : x - 1.5, y - 0.35, 5.5, 0.7);
+      g.fillStyle = "#1d5f99"; g.beginPath(); g.arc(x + d * 2, y, 0.9, 0, 7); g.fill();
     }
   }
   if (c.vagalumes) {
