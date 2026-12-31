@@ -7344,12 +7344,17 @@ function passoMundoP(ent, dt) {
   P.parts = P.parts.filter((p) => p.vida > 0);
   P.efeitos = P.efeitos.filter((f) => P.t - f.t0 < f.dur);
   // câmera
-  const alvoX = c.x + c.w / 2 - VW / 2 + c.dir * 24;
-  P.cam.x += (alvoX - P.cam.x) * Math.min(1, dt * 5);
-  P.cam.x = Math.max(0, Math.min(P.W * 16 - VW, P.cam.x));
+  // (31/12) olhar à frente muda devagar ao virar (antes a câmera dava um tranco) e a câmera
+  // é desenhada alinhada aos pixels, para o herói não tremer contra o chão
+  if (P.camRX === undefined) { P.camRX = P.cam.x; P.camRY = P.cam.y; P.frente = c.dir * 24; }
+  P.frente += (c.dir * 24 - P.frente) * Math.min(1, dt * 2.2);
+  const alvoX = c.x + c.w / 2 - VW / 2 + P.frente;
+  P.camRX += (alvoX - P.camRX) * Math.min(1, dt * 6);
+  P.camRX = Math.max(0, Math.min(P.W * 16 - VW, P.camRX));
   const alvoY = c.y + c.h - 110;
-  P.cam.y += (alvoY - P.cam.y) * Math.min(1, dt * 4);
-  P.cam.y = Math.max(0, Math.min(P.H * 16 - 160, P.cam.y));
+  P.camRY += (alvoY - P.camRY) * Math.min(1, dt * 4);
+  P.camRY = Math.max(0, Math.min(P.H * 16 - 160, P.camRY));
+  P.cam.x = R(P.camRX); P.cam.y = R(P.camRY);
 }
 
 function espantarKanko(k) {
@@ -7530,6 +7535,29 @@ function desenharFundoP(t) {
   if (tema.veu) { g.fillStyle = tema.veu; g.fillRect(0, 0, VW, 160); }
 }
 
+// (31/12) grama do topo do chão: faixa com a textura nova, borda de baixo irregular,
+// sombra embaixo e tufos que passam da borda e balançam (antes era uma faixa reta repetida)
+function gramaTopoP(cx, cy, x, y, t) {
+  const im = ARTE.chao_grama, sx0 = (((cx % 4) + 4) % 4) * 64, sy0 = (((cy % 4) + 4) % 4) * 64;
+  const esq = celulaP(P, cx - 1, cy) === "#", dir = celulaP(P, cx + 1, cy) === "#";
+  for (let i = 0; i < 16; i++) {
+    const gx = cx * 16 + i;
+    let h = 4 + Math.round(Math.sin(gx * 0.9) * 0.8 + Math.sin(gx * 0.37 + 1.3) * 0.9 + (hash(gx, cy, 31) - 0.5));
+    if (!esq && i < 2) h -= 2 - i; if (!dir && i > 13) h -= i - 13;
+    g.drawImage(im, sx0 + i * 4, sy0, 4, h * 4, x + i, y, 1, h);
+    g.fillStyle = "rgba(25,45,10,0.55)"; g.fillRect(x + i, y + h, 1, 1);
+    g.fillStyle = "rgba(25,45,10,0.22)"; g.fillRect(x + i, y + h + 1, 1, 1);
+  }
+  g.fillStyle = "rgba(255,255,200,0.18)"; g.fillRect(x, y, 16, 0.75); // luz no alto da grama
+  for (let i = 0; i < 16; i++) {
+    const gx = cx * 16 + i, r = hash(gx, cy, 33);
+    if (r < 0.5) continue;
+    const alt = 1 + r * 2.2, bal = Math.sin(t / 650 + gx * 0.7) * 0.5 * (alt / 3);
+    g.fillStyle = r > 0.85 ? "#9ad04a" : "#5fa832";
+    g.fillRect(x + i + bal, y - alt + 0.5, 0.75, alt);
+    if (r > 0.93) { g.fillStyle = hash(gx, cy, 34) > 0.5 ? "#ffe066" : "#ffffff"; g.fillRect(x + i + bal - 0.25, y - alt, 1.25, 1); }
+  }
+}
 function desenharCelulaP(ch, cx, cy, x, y, t) {
   const tema = TEMAS_P[P.F.tema];
   const acima = celulaP(P, cx, cy - 1);
@@ -7544,6 +7572,7 @@ function desenharCelulaP(ch, cx, cy, x, y, t) {
         let fundo = 0; for (let k = 1; k <= 3 && cheio(celulaP(P, cx, cy - k)); k++) fundo = k;
         if (fundo) { g.fillStyle = `rgba(30,15,5,${0.08 * fundo})`; g.fillRect(x, y, 16, 16); }
       } else quadP(tema.corpo[0], tema.corpo[1], x, y);
+      if (!cheio(acima) && texP === "chao_terra" && ARTE.chao_grama) { gramaTopoP(cx, cy, x, y, t); break; }
       if (!cheio(acima)) {
         const img = ARTE[tema.topo[0]], id = tema.topo[1], corte = tema.corteTopo || 64;
         if (img) g.drawImage(img, (id % 8) * 64, Math.floor(id / 8) * 64, 64, corte, x, y, 16, corte / 4);
@@ -7799,6 +7828,11 @@ function desenharHeroiP(c, t, alpha = 1) {
   if (c.heroi === "zangao" || c.heroi === "fadinha") bob += Math.sin(t / 260) * 0.75;
   let giro = 0;
   if ((acao === "marreta" || acao === "pancada") && !(c.heroi === "champulinho" && ARTE.ch_marreta0)) giro = (acao === "pancada" ? 0.25 : -0.35) * c.dir;
+  // (31/12) quem voa não "anda": flutua um pouco acima do chão e se inclina para frente ao se mover
+  const voador = c.heroi === "zangao" || c.heroi === "fadinha";
+  c.incl = (c.incl || 0) + ((Math.abs(c.vx) > 10 ? (voador ? 0.16 : 0.06) * Math.sign(c.vx) : 0) - (c.incl || 0)) * 0.2;
+  if (!acao) giro += c.incl;
+  if (voador && c.chao) bob -= 2.5;
   if (c.dorAte > P.t) giro = -0.18 * c.dir;
 
   if (c.heroi === "super") {
@@ -7809,7 +7843,7 @@ function desenharHeroiP(c, t, alpha = 1) {
     // quadro: asas batendo quando parado ou no ar; careta sempre no quadro 0
     const careta = caretaP(c, t);
     let k = h.quadros[0];
-    if (h.quadros.length > 1 && !careta) k = h.quadros[Math.floor(t / (h.anim || 120)) % h.quadros.length];
+    if (h.quadros.length > 1 && !careta) k = h.quadros[Math.floor(t / ((h.anim || 120) * (Math.abs(c.vx) > 10 ? 0.6 : 1))) % h.quadros.length];
     // Champulinho andando: 4 quadros desenhados no ChatGPT (31/12)
     if (c.heroi === "champulinho" && anda && c.chao && ARTE.ch_anda0) k = "ch_anda" + (Math.floor(c.passo / 9) % 4);
     // marretada em 5 quadros (ChatGPT, 31/12): prepara, desce, frente, impacto, volta
@@ -9281,6 +9315,16 @@ desenharMapa = function (t) {
     if (j.movendo && !j.oculto && totalSementes() >= TOTAL_SEMENTES) for (let i = 0; i < 3; i++) E.particulas.push({ x: j.x * 16 + 8 + (Math.random() - .5) * 8, y: j.y * 16 + 4 + Math.random() * 10, vx: (Math.random() - .5) * 0.3, vy: -0.2 - Math.random() * 0.3, vida: 30, cor: CORES_ESTRELA[i] });
   }
   mapaOrig2.apply(this, arguments);
+  if (E.modo === "titulo" && ARTE.godofredo_g) { // (31/12) a turma na tela de título, dos lados do menu
+    const base = VH - 6, f = Math.floor(t / 160) % 2;
+    g.fillStyle = "rgba(0,0,0,0.28)";
+    for (const sx of [32, VW - 34]) { g.beginPath(); g.ellipse(sx, base, 12, 2.5, 0, 0, 7); g.fill(); }
+    pintarPe(ARTE.godofredo_g, 32, base + Math.round(Math.sin(t / 420) * 0.5));
+    pintarPe(ARTE[f ? "fadinha_g2" : "fadinha_g"], 62, base - 18 + Math.sin(t / 260) * 2);
+    g.save(); g.translate(VW - 49, 0); g.scale(-1, 1); g.translate(-(VW - 49), 0); // os dois da direita olham para a turma
+    pintarPe(ARTE[f ? "zangao_g2" : "zangao_g"], VW - 64, base - 20 + Math.sin(t / 240 + 1) * 2);
+    pintarPe(ARTE.champulinho_g, VW - 34, base + Math.round(Math.sin(t / 380 + 2) * 0.5)); g.restore();
+  }
   if (E.modo !== "mapa" && E.modo !== "titulo") return;
   try {
     const cx = E.cam.x, cy = E.cam.y;
