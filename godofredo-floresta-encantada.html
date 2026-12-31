@@ -2852,7 +2852,7 @@ let CHAVE_SAVE = chaveDoEspaco(espacoAtual());
 function usarEspaco(n) { CHAVE_SAVE = chaveDoEspaco(n); try { localStorage.setItem(CHAVE_ESPACO, String(n)); } catch (e) {} }
 function lerSaveDe(n) { try { const s = localStorage.getItem(chaveDoEspaco(n)); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 const VEL_PASSO_BASE = 170; // ms por quadradinho
-const velPasso = () => (E.voando ? 125 : VEL_PASSO_BASE);
+const velPasso = () => (E.voando ? 125 : VEL_PASSO_BASE) * (E.jog && E.jog.diag ? 1.35 : 1); // diagonal é um pouco mais longa
 
 const $ = (s) => document.querySelector(s);
 const tela = $("#jogo");
@@ -3195,7 +3195,7 @@ async function rodar(fn) {
 const DIRS = { cima: [0, -1], baixo: [0, 1], esq: [-1, 0], dir: [1, 0] };
 
 function tentarAndar(dir) {
-  const j = E.jog;
+  const j = E.jog; j.diag = false;
   j.dir = dir;
   const [dx, dy] = DIRS[dir];
   const nx = j.x + dx, ny = j.y + dy;
@@ -3208,6 +3208,18 @@ function tentarAndar(dir) {
   iniciarPasso(nx, ny);
 }
 
+function tentarDiagonal(h, v) {
+  const j = E.jog, dx = DIRS[h][0], dy = DIRS[v][1], nx = j.x + dx, ny = j.y + dy;
+  if (!livre(nx, ny) || !livre(j.x + dx, j.y) || !livre(j.x, j.y + dy)) return false; // não corta quina
+  if (!E.jog.oculto) {
+    const wj = larg(spriteJogador()), outros = pessoasNoMapa().filter((p) => !(p.o && objetoEm(nx, ny) === p.o));
+    const c = choca(nx + 0.5, ny + 1, wj, outros);
+    if (c && Math.hypot(c.x - nx - 0.5, c.y - ny - 1) <= Math.hypot(c.x - j.x - 0.5, c.y - j.y - 1)) return false;
+  }
+  j.dir = h; j.diag = true;
+  iniciarPasso(nx, ny);
+  return true;
+}
 function iniciarPasso(nx, ny) {
   const j = E.jog;
   j.de = { x: j.x, y: j.y };
@@ -3242,7 +3254,7 @@ function aoChegar() {
 
 function empurrar(dir) {
   const [dx, dy] = DIRS[dir];
-  const j = E.jog;
+  const j = E.jog; j.diag = false;
   if (livre(j.x + dx, j.y + dy)) { iniciarPasso(j.x + dx, j.y + dy); j.semGatilho = true; }
 }
 
@@ -4153,7 +4165,9 @@ function quadro(t) {
       // diagonal (analógico ou duas setas): alterna um passo na vertical e um na horizontal
       const v = segurando.has("cima") ? "cima" : segurando.has("baixo") ? "baixo" : null;
       const h = segurando.has("esq") ? "esq" : segurando.has("dir") ? "dir" : null;
-      if (v && h) {
+      // (31/12, pedido do Valmir) duas direções juntas: anda direto na diagonal quando dá
+      if (v && h && tentarDiagonal(h, v)) d = null;
+      else if (v && h) {
         const pode = (k) => livre(j.x + DIRS[k][0], j.y + DIRS[k][1]);
         d = (j.dir === "cima" || j.dir === "baixo") ? h : v;
         if (!pode(d)) d = d === h ? v : h;
