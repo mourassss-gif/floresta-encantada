@@ -7654,6 +7654,48 @@ function gramaTopoP(cx, cy, x, y, t) {
     if (r > 0.93) { g.fillStyle = hash(gx, cy, 34) > 0.5 ? "#ffe066" : "#ffffff"; g.fillRect(x + i + bal - 0.25, y - alt, 1.25, 1); }
   }
 }
+function troncoP(cx, cy, x, y, esq, dir) {
+  const r = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(x + a, y + b, w, h); };
+  const x0 = esq ? 3 : 0, x1 = dir ? 13 : 16, w = x1 - x0;
+  r(x0, 0, w, 8, "#2e1a0c");            // contorno
+  r(x0, 0.75, w, 6.5, "#7d5029");       // madeira
+  r(x0, 0.75, w, 1.5, "#a8743f");       // luz em cima
+  r(x0, 5.5, w, 1.75, "#5a3819");       // sombra embaixo
+  for (let i = 0; i < 4; i++) {         // casca: riscos
+    const h = hash(cx * 4 + i, cy, 61); if (h < 0.35) continue;
+    const bx = x0 + i * (w / 4) + h * 2; r(bx, 2.5 + h, 2.5, 0.75, "#5a3819"); r(bx + 0.5, 4.25 - h * 0.5, 1.75, 0.5, "#94643a");
+  }
+  if (hash(cx, cy, 62) > 0.4) { const mx = x0 + hash(cx, cy, 63) * (w - 5); r(mx, -0.5, 5, 1.25, "#4f8f2f"); r(mx + 1, -1, 2.5, 0.75, "#7cc24a"); } // musgo
+  if (esq) { // ponta cortada: anéis da madeira
+    g.fillStyle = "#2e1a0c"; g.beginPath(); g.ellipse(x + 3.5, y + 4, 3, 4, 0, 0, 7); g.fill();
+    g.fillStyle = "#d9a86a"; g.beginPath(); g.ellipse(x + 3.5, y + 4, 2.25, 3.25, 0, 0, 7); g.fill();
+    g.strokeStyle = "#a8743f"; g.lineWidth = 0.5; g.beginPath(); g.ellipse(x + 3.5, y + 4, 1.25, 2, 0, 0, 7); g.stroke();
+    r(3.25, 3.75, 0.5, 0.5, "#7d5029");
+  }
+  if (dir) { g.fillStyle = "#2e1a0c"; g.beginPath(); g.ellipse(x + 13, y + 4, 2.5, 4, 0, -Math.PI / 2, Math.PI / 2); g.fill();
+    g.fillStyle = "#6a4422"; g.beginPath(); g.ellipse(x + 13, y + 4, 1.75, 3.25, 0, -Math.PI / 2, Math.PI / 2); g.fill(); }
+}
+function copaTetoP(cx, cy, x, y, t) {
+  const pat = padraoAgua(g, ARTE.chao_grama);
+  pat.setTransform(new DOMMatrix().translate(x - cx * 16, y - cy * 16).scale(0.25));
+  g.fillStyle = pat; g.fillRect(x, y, 16, 16);
+  g.fillStyle = "rgba(8,38,18,0.5)"; g.fillRect(x, y, 16, 16); // sombra: a copa é mais escura que o chão
+  const baixo = celulaP(P, cx, cy + 1);
+  if (baixo === "T" || SOLIDOS_P.has(baixo)) return;
+  // borda de baixo: tufos de folhas pendurados, irregulares, com brilho em cima e sombra embaixo
+  for (let i = 0; i < 4; i++) {
+    const gx = cx * 4 + i, r = hash(gx, cy, 51), rx = x + i * 4 + 2, ry = y + 14 + r * 3, raio = 3 + r * 1.6;
+    g.fillStyle = "#1d4a22"; g.beginPath(); g.arc(rx, ry + 0.8, raio, 0, 7); g.fill();
+    g.fillStyle = "#2f6e2c"; g.beginPath(); g.arc(rx, ry, raio - 0.6, 0, 7); g.fill();
+    g.fillStyle = "#4f9a3a"; g.beginPath(); g.arc(rx - 0.8, ry - 1.2, raio * 0.45, 0, 7); g.fill();
+  }
+  // um cipó de vez em quando, balançando devagar
+  if (hash(cx, cy, 52) > 0.72) {
+    const vx = x + 4 + hash(cx, cy, 53) * 8, comp = 6 + hash(cx, cy, 54) * 10, bal = Math.sin(t / 900 + cx) * 1.2;
+    g.strokeStyle = "#3d7a2a"; g.lineWidth = 0.75; g.beginPath(); g.moveTo(vx, y + 15); g.quadraticCurveTo(vx + bal, y + 15 + comp / 2, vx + bal * 1.6, y + 15 + comp); g.stroke();
+    for (let k = 4; k < comp; k += 4) { g.fillStyle = "#5aa83e"; g.fillRect(vx + bal * (k / comp) * 1.6 - 1, y + 15 + k, 1.5, 1); }
+  }
+}
 function desenharCelulaP(ch, cx, cy, x, y, t) {
   const tema = TEMAS_P[P.F.tema];
   const acima = celulaP(P, cx, cy - 1);
@@ -7676,6 +7718,8 @@ function desenharCelulaP(ch, cx, cy, x, y, t) {
       break;
     }
     case "T": {
+      // (31/12) copa de folhas contínua no lugar do arbusto repetido em quadradinhos (Valmir: "teto esquisito")
+      if (tema.teto && tema.teto[0] === "tiles" && ARTE.chao_grama) { copaTetoP(cx, cy, x, y, t); break; }
       const tt = tema.teto || tema.corpo;
       quadP(tt[0], tt[1], x, y);
       if (tema.teto && tema.teto[0] === "tiles") { g.fillStyle = "rgba(10,40,20,.35)"; g.fillRect(x, y, 16, 16); }
@@ -7710,8 +7754,7 @@ function desenharCelulaP(ch, cx, cy, x, y, t) {
       else if (P.F.tema === "raizes") { g.drawImage(ARTE.t03, 0, 18, 64, 30, x, y - 1, 16, 7.5); }
       else {
         const esq = celulaP(P, cx - 1, cy) !== "=", dir = celulaP(P, cx + 1, cy) !== "=";
-        const sx = esq ? 8 : dir ? 176 : 70 + ((cx * 37) % 80);
-        g.drawImage(ARTE.o_tronco_caido, sx, 22, 56, 52, x, y - 1, 16, 9);
+        troncoP(cx, cy, x, y, esq, dir); // (31/12) tronco desenhado de lado, nítido (o recorte esticado ficava borrado)
       }
       break;
     }
@@ -7881,6 +7924,36 @@ function pintarCaretaP(k, careta) {
 }
 
 const GOLPE_Q = { zangao: ["ferrao", "za_ferrao", 0.24], fadinha: ["magia", "fa_magia", 0.32] };
+const esp2 = (c) => c.dir < 0;
+// (31/12) Super andando: o corpo fica num desenho só e as duas pernas (botas) vão e voltam de verdade
+const cachePernasSG = new Map();
+function pernasSuperP(img, c, e, a, esq) {
+  if (!img || !img.width) return false;
+  let pt = cachePernasSG.get(img);
+  if (!pt) {
+    const W = img.width, H = img.height, corte = Math.round(H * 0.79), meio = Math.round(W * (esq ? 0.44 : 0.56));
+    const mk = (fn) => { const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const x = cv.getContext("2d"); fn(x); return cv; };
+    pt = { W, H, corte,
+      corpo: mk((x) => { x.drawImage(img, 0, 0, W, corte + 2, 0, 0, W, corte + 2); }),
+      tras: mk((x) => { const a0 = esq ? meio : 0, w = esq ? W - meio : meio; x.drawImage(img, a0, corte, w, H - corte, a0, corte, w, H - corte); }),
+      frente: mk((x) => { const a0 = esq ? 0 : meio, w = esq ? meio : W - meio; x.drawImage(img, a0, corte, w, H - corte, a0, corte, w, H - corte); }) };
+    cachePernasSG.set(img, pt);
+  }
+  const ph = c.passo / 5, s1 = Math.sin(ph), d = esq ? -1 : 1;
+  const passo = (v) => Math.round(v); // em pixels da arte: anda de pixel em pixel, sem borrar
+  const sc = e / ESC;
+  // monta numa tela à parte e desenha de uma vez (o brilho das fases escuras cobria as pernas quando era peça por peça)
+  if (!pt.junta) { pt.junta = document.createElement("canvas"); pt.junta.width = pt.W + 16; pt.junta.height = pt.H + 8; }
+  const j = pt.junta, x = j.getContext("2d"), m = 8;
+  x.clearRect(0, 0, j.width, j.height);
+  // perna de trás e da frente trocam de lugar; a que vai para a frente sobe um pouco
+  x.drawImage(pt.tras, m + passo(s1 * 5) * d, m - passo(Math.max(0, s1) * 4));
+  x.drawImage(pt.frente, m - passo(s1 * 5) * d, m - passo(Math.max(0, -s1) * 4));
+  x.drawImage(pt.corpo, m, m - passo(Math.abs(Math.cos(ph)) * 2));
+  if (a !== 1) g.globalAlpha = a;
+  g.save(); g.scale(sc, sc); g.drawImage(j, -pt.W / 2 - m, -pt.H - m); g.restore(); g.globalAlpha = 1;
+  return true;
+}
 function spriteHeroiP(c, t) {
   const h = HEROIS_P[c.heroi], esp = c.dir < 0;
   const acao = c.acao && c.acao.ate > P.t ? c.acao.tipo : null;
@@ -7894,7 +7967,7 @@ function spriteHeroiP(c, t) {
     // mais calmo e cada quadro recentrado pela cabeça para o corpo não escorregar
     const CAB_SG = [8, 12.5, 12.5, 11, 14, 12, 13, 12];
     const alinha = (i) => (12 - CAB_SG[i]) * (esp ? -1 : 1);
-    if (Math.abs(c.vx) > 10) { const i = 1 + (Math.floor(c.passo / 6.5) % 7); return { img: artP("sg_lado" + i, esp), e: 0.92, dx: alinha(i) }; }
+    if (Math.abs(c.vx) > 10) return { img: artP("sg_lado4", esp), e: 0.92, dx: alinha(4), anda: true }; // pernas mexidas em pintar (os 7 quadros tinham as pernas quase iguais)
     return { img: artP("sg_lado0", esp), e: 0.92, dx: alinha(0) };
   }
   return { img: artP(h.quadros[0], esp), e: 1 };
@@ -7937,7 +8010,7 @@ function desenharHeroiP(c, t, alpha = 1) {
   if (c.heroi === "super") {
     const s = spriteHeroiP(c, t);
     g.save(); g.translate(R(x + (s.dx || 0) * s.e / ESC), R(y + bob)); g.rotate(giro); g.scale(sx, sy);
-    pePintar(s.img, 0, 0, s.e, a); g.restore();
+    if (s.anda && pernasSuperP(s.img, c, s.e, a, esp2(c))) { g.restore(); } else { pePintar(s.img, 0, 0, s.e, a); g.restore(); }
   } else {
     // quadro: asas batendo quando parado ou no ar; careta sempre no quadro 0
     const careta = caretaP(c, t);
@@ -9933,7 +10006,7 @@ const PEGADAS = [];
 let ultPassoChao = -1;
 const TERRAS = new Set(["=", "-", "p", "d", "c"]);
 function tipoDoChao(tx, ty) {
-  const c = celula(tx, ty); if (c === null || (E.mapa && E.mapa.interno)) return null;
+  const c = celula(tx, ty); if (c === null || (E.mapa && (E.mapa.interno || E.mapa.tileset === "t04"))) return null; // praça (t04) é calçada: sem grama nem pegada de terra
   if (TERRAS.has(c)) return "terra";
   if (GRAMAS.has(c) || c === "k") return c === "k" ? "terra" : "grama";
   return null;
