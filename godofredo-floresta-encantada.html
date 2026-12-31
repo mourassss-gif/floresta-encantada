@@ -7567,7 +7567,7 @@ const PERNAS_P = {
   za1: { y: 57, xa: 9, xb: 30, m: 18 },
   fa0: { y: 54, xa: 6, xb: 31, m: 17, verde: true },
   fa1: { y: 55, xa: 10, xb: 33, m: 18, verde: true },
-  ch0: { y: 53, xa: 12, xb: 52, m: 31 },
+  // ch0: pernas recortadas tremiam (Valmir, 31/12): o Champulinho anda inteiro até chegar o desenho novo
 };
 const ROSTO_P = {
   za0: { pele: "#fdcf06", linha: "#3a1d08", olhos: [[28, 26, 32, 31], [37, 26, 42, 31]] },
@@ -9323,17 +9323,13 @@ desenharBatalha = function (t) {
 // Antes ele trocava entre dois desenhos em que a marreta muda de mão, o que parecia estranho.
 // Agora usa um desenho só e mexe as pernas (recortadas da própria arte, como nas fases de aventura).
 function pintarChampMapa(s, x, y, t, andando) {
-  if (typeof partesP !== "function" || typeof PERNAS_P === "undefined") return false;
-  if (!PERNAS_P.champulinho && PERNAS_P.ch0) PERNAS_P.champulinho = PERNAS_P.ch0;
-  const pt = partesP("champulinho"), img = ARTE.champulinho;
-  if (!pt || !img) return false;
-  const W = pt.W, H = pt.H;
+  const img = ARTE.champulinho;
+  if (!img) return false;
+  const W = img.width, H = img.height;
   let pL = [0, 0], pR = [0, 0], bob = 0;
   if (andando) {
     const ph = t / 62, s1 = Math.sin(ph), c1 = Math.cos(ph);
-    pL = [c1 * 3, -Math.max(0, s1) * 4];
-    pR = [-c1 * 3, -Math.max(0, -s1) * 4];
-    bob = -Math.abs(s1) * 0.5;
+    bob = -Math.abs(Math.sin(t / 85)) * 1.25; // pulinho a cada passo
   } else {
     bob = -0.25 * (Math.sin(t / 430 + 2) + 1) / 2; // respira de leve parado
   }
@@ -9344,9 +9340,7 @@ function pintarChampMapa(s, x, y, t, andando) {
   g.translate(x, Math.round((y + bob) * ESC) / ESC);
   g.scale((s.esq ? -1 : 1) * (1 + sq * 0.5) / ESC, (1 - sq) / ESC);
   g.translate(-Math.round(W / 2), -H);
-  g.drawImage(pt.pe[0], Math.round(pL[0]), Math.round(pL[1]));
-  g.drawImage(pt.pe[1], Math.round(pR[0]), Math.round(pR[1]));
-  g.drawImage(pt.corpo, 0, 0);
+  g.drawImage(img, 0, 0); // inteiro (as pernas recortadas tremiam); balança de leve ao andar
   g.restore();
   return true;
 }
