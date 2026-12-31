@@ -517,6 +517,32 @@ button.album-cena:active { transform: scale(.96); }
 .album-grande { position: absolute; inset: 0; z-index: 60; background: #000d; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4em; }
 .album-grande img { max-width: 100%; max-height: 92%; object-fit: contain; }
 .album-grande span { color: #e9dcae; font-size: .8em; opacity: .8; }
+
+/* ---------- Acabamento 2026-12-31: batalha mais limpa e título vivo ---------- */
+/* menu da batalha menor: duas colunas, descrição numa linha só, caixa translúcida para ver a cena */
+#batalha-menu { max-height: 44%; padding: .25em .35em; background: rgba(12, 26, 16, .86); }
+#batalha-menu .menu-titulo { font-size: .85em; margin: 0 0 .15em .2em; }
+#batalha-menu .opcao { padding: .22em .5em; min-height: 0; }
+#batalha-menu .opcao .rot { font-size: .92em; }
+#batalha-menu .opcao .desc { font-size: .72em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#batalha-log { min-height: 0; background: rgba(12, 26, 16, .88); }
+#titulo h1 { animation: titulo-flutua 3.2s ease-in-out infinite; position: relative; }
+#titulo h1::after {
+  content: ""; position: absolute; inset: -10% -6%; pointer-events: none;
+  background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, .55) 50%, transparent 60%);
+  background-size: 250% 100%; mix-blend-mode: overlay; animation: titulo-brilho 4.5s ease-in-out infinite;
+}
+#titulo .sub { animation: titulo-entra .9s ease-out both .2s; }
+#titulo .lema { animation: titulo-entra .9s ease-out both .45s; }
+#titulo-menu { animation: titulo-entra .7s ease-out both .6s; }
+@keyframes titulo-flutua { 0%, 100% { transform: translateY(0) rotate(-.6deg); } 50% { transform: translateY(-.12em) rotate(.6deg); } }
+@keyframes titulo-brilho { 0%, 55% { background-position: 150% 0; } 100% { background-position: -100% 0; } }
+@keyframes titulo-entra { from { opacity: 0; transform: translateY(.6em); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { #titulo h1, #titulo h1::after, #titulo .sub, #titulo .lema, #titulo-menu { animation: none; } }
+/* Transição: o círculo (íris) saiu a pedido da família; volta um escurecer suave, levemente esverdeado */
+#veu { background: #06100a; opacity: 0; transition: opacity .38s ease-in-out; }
+#veu.escuro { opacity: 1; }
+#veu::before { content: none; display: none; }
 </style></head><body>
 <main id="app">
   <div id="tela">
@@ -1499,6 +1525,7 @@ const SOLIDOS = new Set(["T", "F", "B", "~", "X", "J", "C", "Y", "H"]);
 const Som = (() => {
   let ctx = null, mestre = null, busMus = null, busFx = null, envio = null, eco = null;
   let ligado = true, musicaAtual = null, relogio = null, tocando = null;
+  const IMPACTO = true; // (2026-12-31) camadas extras: sub-grave, lead dobrado, metais, prato e viradas
 
   // ---------- notas e acordes ----------
   const NOTAS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -1787,7 +1814,7 @@ const Som = (() => {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       mestre = ctx.createGain(); mestre.gain.value = ligado ? 0.9 : 0;
       const comp = ctx.createDynamicsCompressor();
-      comp.threshold.value = -16; comp.ratio.value = 4;
+      comp.threshold.value = -20; comp.ratio.value = 3.5; comp.attack.value = 0.006; comp.release.value = 0.18;
       mestre.connect(comp); comp.connect(ctx.destination);
       // volumes escolhidos em Opções (música e efeitos separados)
       volMusNo = ctx.createGain(); volMusNo.gain.value = volMus; volMusNo.connect(mestre);
@@ -1860,12 +1887,29 @@ const Som = (() => {
     osc.start(t); osc.stop(t + dur + 1);
   }
 
-  function batida(destino, tipo, t, vol) {
+  function batida(destino, tipo, t, vol, n = 0) {
+    if (tipo === "c") { // prato
+      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = bufRuido(); f.type = "highpass"; f.frequency.value = 5000;
+      g.gain.setValueAtTime(vol * 0.18, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+      s.connect(f); f.connect(g); g.connect(destino); s.start(t, Math.random() * 0.3, 1.5);
+      const sr = ctx.createGain(); sr.gain.value = 0.3; g.connect(sr); sr.connect(envio);
+      return;
+    }
+    if (tipo === "m") { // tambor da virada (desce de tom)
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      const f0 = 260 - (n - 12) * 30;
+      o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * 0.5, t + 0.18);
+      g.gain.setValueAtTime(vol * 0.55, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+      o.connect(g); g.connect(destino); o.start(t); o.stop(t + 0.3);
+      return;
+    }
     if (tipo === "k") { // bumbo / zabumba
       const o = ctx.createOscillator(), g = ctx.createGain();
       o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
       g.gain.setValueAtTime(vol * 0.9, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
       o.connect(g); g.connect(destino); o.start(t); o.stop(t + 0.25);
+      if (IMPACTO) { const c = ctx.createOscillator(), cg = ctx.createGain(); c.type = "square"; c.frequency.value = 1800; cg.gain.setValueAtTime(vol * 0.08, t); cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.012); c.connect(cg); cg.connect(destino); c.start(t); c.stop(t + 0.02); }
       return;
     }
     if (tipo === "t") { // triângulo do baião
@@ -1956,12 +2000,15 @@ const Som = (() => {
           tons.forEach((iv) => {
             const mi = 55 + ((e.ac.raiz + iv + 5) % 12);
             const f = hz(mi);
-            [-7, 7].forEach((dt) => voz(st.bus, f, t, e.dur * dp, { onda: "sawtooth", vol: m.pad.vol, filtro: 900, ataque: 0.25, sus: 0.8, solta: 0.25, detune: dt, rev: 0.6 }));
+            [-7, 7].forEach((dt) => voz(st.bus, f, t, e.dur * dp, { onda: "sawtooth", vol: m.pad.vol * 1.25, filtro: 1500, ataque: 0.2, sus: 0.85, solta: 0.3, detune: dt, rev: 0.65 }));
           });
         }
+        // (2026-12-31) trilha mais encorpada: acorde curto de metais nas trocas de acorde
+        if (m.bat && IMPACTO) e.ac.tons.slice(0, 3).forEach((iv) => voz(st.bus, hz(60 + ((e.ac.raiz + iv) % 12)), t, dp * 1.2, { onda: "sawtooth", vol: 0.022, filtro: 2200, curto: true, rev: 0.5 }));
       } else {
         const L = m.lead, dur = e.dur * dp * 0.92;
         voz(st.bus, hz(e.mi), t, dur, { onda: L.onda, vol: L.vol, vib: L.vib, filtro: L.filtro, caixinha: L.caixinha, rev: 0.45, eco: 0.5 });
+        if (IMPACTO) voz(st.bus, hz(e.mi), t, dur, { onda: "sawtooth", vol: L.vol * 0.28, vib: L.vib, filtro: 1800, detune: 9, caixinha: L.caixinha, rev: 0.5 });
         const D = m.dobra;
         if (D) voz(st.bus, hz(e.mi + (D.oit || 0)), t + (D.atraso || 0) * dp, dur, { onda: D.onda, vol: D.vol, filtro: D.filtro, rev: 0.4, caixinha: L.caixinha });
       }
@@ -1970,6 +2017,7 @@ const Som = (() => {
     if (m.baixo) for (const [s, grau, oit] of m.baixo.pat) if (s === noBarra) {
       const iv = ac.tons[Math.min(grau, ac.tons.length - 1)];
       voz(st.bus, hz(raizBaixo + iv + (oit || 0)), t, dp * 1.8, { onda: m.baixo.onda || "triangle", vol: m.baixo.vol, filtro: m.baixo.filtro, sus: 0.7 });
+      if (IMPACTO) voz(st.bus, hz(raizBaixo + iv + (oit || 0) - 12), t, dp * 1.8, { onda: "sine", vol: m.baixo.vol * 0.7, sus: 0.8 });
     }
     if (m.arp) {
       const k = m.arp.pat.indexOf(noBarra);
@@ -1981,7 +2029,13 @@ const Som = (() => {
     }
     if (m.bat) for (const tipo of ["k", "s", "h", "t"]) {
       const pad = m.bat[tipo];
-      if (pad && pad[noBarra] === "x") batida(st.bus, tipo, t, m.bat.vol);
+      if (pad && pad[noBarra] === "x") batida(st.bus, tipo, t, m.bat.vol * (IMPACTO && tipo !== "h" ? 1.3 : 1));
+    }
+    // prato no começo de cada seção e virada de tambores no último compasso dela
+    if (m.bat && IMPACTO) {
+      const barra = Math.floor(pos / P), secao = 8;
+      if (noBarra === 0 && barra % secao === 0) batida(st.bus, "c", t, m.bat.vol);
+      if (barra % secao === secao - 1 && noBarra >= 12 && noBarra % 2 === 0) batida(st.bus, "m", t + 0, m.bat.vol * (0.7 + (noBarra - 12) * 0.08), noBarra);
     }
   }
 
@@ -2033,6 +2087,15 @@ const Som = (() => {
     pedra: () => { ruido(0.25, 0.35, 600); nota(90, 0.35, "triangle", 0.25, 0, 45); },
     voo: () => { ruido(0.5, 0.1, 2400); nota(400, 0.4, "sine", 0.04, 0, 900); },
     transformar: () => { abaixarMusica(3); ["C5", "E5", "G5", "C6", "E6", "G6", "C7"].forEach((n, i) => nota(freq(n), 0.9, "triangle", 0.07, i * 0.12)); nota(65, 1.5, "sine", 0.2, 0.8, 130); },
+    // sons novos (2026-12-31): passos macios, semente de luz, acerto no tempo certo, estrelinhas
+    passo: () => { ruido(0.04, 0.05, 700 + Math.random() * 300); },
+    semente: () => { ["A5", "E6", "A6", "C#7"].forEach((n, i) => nota(freq(n), 0.25, "triangle", 0.06, i * 0.05)); },
+    perfeito: () => { ["G5", "B5", "D6", "G6"].forEach((n, i) => nota(freq(n), 0.3, "square", 0.045, i * 0.045)); nota(1568, 0.5, "sine", 0.05, 0.2); },
+    trovao: () => { ruido(1.4, 0.16, 260); nota(55, 1.2, "sine", 0.12, 0.05, 40); },
+    tique: () => nota(1760, 0.04, "sine", 0.05),
+    estrelinha: () => { nota(2093, 0.12, "sine", 0.05); nota(2637, 0.16, "sine", 0.04, 0.06); },
+    nota0: () => nota(freq("C5"), 0.4, "triangle", 0.12), nota1: () => nota(freq("E5"), 0.4, "triangle", 0.12),
+    nota2: () => nota(freq("G5"), 0.4, "triangle", 0.12), nota3: () => nota(freq("C6"), 0.4, "triangle", 0.12),
     sapo: () => { nota(160, 0.15, "square", 0.08, 0, 120); nota(150, 0.18, "square", 0.08, 0.2, 110); },
   };
 
@@ -3169,8 +3232,19 @@ function desenharObjeto(o, ox, oy, t) {
   let img = ARTE[o.arte];
   if (o.id === "carro" && E.dirigindo) img = ARTE.carro_godofredo;
   if (o.arte === "fadinha" || o.arte === "zangao" || o.arte === "champulinho") img = ARTE[o.arte + (Math.floor(t / 260) % 2 ? "_2" : "")];
-  pintarPe(img, R(cx), R(base + (o.id === "carro" ? 6 : 0)));
+  if (img && !o.flutua && !o.nada && o.arte && !CENARIO.test(o.arte)) pintarVivo(img, R(cx), R(base), t, -1, p.x * 1.7 + p.y);
+  else pintarPe(img, R(cx), R(base + (o.id === "carro" ? 6 : 0)));
   if (img) brilhoInteragir(o, cx + img.width / ESC / 2 - 2, base - img.height / ESC, t);
+}
+
+// Personagens "vivos": respiram parados (estica 2–3% para cima) e sobem um pouquinho no meio do passo.
+function pintarVivo(img, x, y, t, passo, fase) {
+  if (!img) return;
+  const w = img.width / ESC, h = img.height / ESC;
+  if (passo >= 0) { pintarPe(img, x, y - (passo < 0.55 ? 0.25 : 0)); return; }
+  const k = 1 + 0.028 * (Math.sin(t / 430 + fase) + 1) / 2;
+  const hh = Math.round(h * k * ESC) / ESC, ww = w * (1 - (k - 1) * 0.35);
+  g.drawImage(img, Math.round((x - ww / 2) * ESC) / ESC, Math.round((y - hh) * ESC) / ESC, ww, hh);
 }
 
 function brilhoInteragir(o, x, y, t) {
@@ -3185,12 +3259,36 @@ function spriteJogador() {
   const j = E.jog;
   if (E.poseJog) return ARTE[E.poseJog];
   if (E.superGod) return spriteSuper();
-  const base = { baixo: "godofredo_baixo", cima: "godofredo_cima", dir: "godofredo_lado", esq: "godofredo_esq" }[j.dir];
+  const base = { baixo: "godofredo_baixo", cima: "godofredo_cima", dir: "godofredo_lado", esq: "godofredo_esq" }[(j.movendo && j.olhar) || j.dir];
   const andando = j.movendo && (performance.now() - j.t0) < velPasso();
   if (!andando) return ARTE[base];
   const prog = (performance.now() - j.t0) / velPasso();
-  if (prog > 0.8) return ARTE[base];
-  return ARTE[base + (j.passo % 2 ? "_a" : "_b")];
+  // ciclo de 4 tempos (passo, parado, outro passo, parado), meio a meio em cada quadradinho
+  if (prog >= 0.55) return ARTE[base];
+  return quadroAlinhado(base + (j.passo % 2 ? "_a" : "_b"), base);
+}
+// os quadros de passo têm a perna para fora e ficam mais largos: recentraliza pela cabeça
+// para o corpo não "escorregar" de lado a cada passo.
+const cacheAlinhado = {};
+function quadroAlinhado(k, ref) {
+  if (cacheAlinhado[k]) return cacheAlinhado[k];
+  const im = ARTE[k], rf = ARTE[ref];
+  if (!im || !rf || !im.width || !rf.width) return im;
+  const centroCabeca = (img) => {
+    const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+    const x = c.getContext("2d"); x.drawImage(img, 0, 0);
+    let d; try { d = x.getImageData(0, 0, img.width, 30).data; } catch (e) { return null; }
+    let mn = 1e9, mx = -1;
+    for (let y = 0; y < 30; y++) for (let i = 0; i < img.width; i++) if (d[(y * img.width + i) * 4 + 3] > 100) { mn = Math.min(mn, i); mx = Math.max(mx, i); }
+    return mx < 0 ? null : (mn + mx) / 2 - img.width / 2;
+  };
+  const a = centroCabeca(im), b = centroCabeca(rf);
+  if (a === null || b === null) return (cacheAlinhado[k] = im);
+  const dx = Math.round(b - a);
+  const W = im.width + Math.abs(dx) * 2, c = document.createElement("canvas");
+  c.width = W; c.height = im.height;
+  c.getContext("2d").drawImage(im, Math.abs(dx) + dx, 0);
+  return (cacheAlinhado[k] = c);
 }
 
 function bordaDoMapa(m) {
@@ -3227,6 +3325,7 @@ function desenharMapa(t) {
     }
   }
   if (m.desenharChao) m.desenharChao(t, cx, cy);
+  if (typeof desenharSombras === "function") desenharSombras(t, cx, cy, jx, jy);
   // objetos, árvores, construções, seguidores e jogador, ordenados por altura
   const lista = objetosAtivos().map((o) => ({ y: posObj(o).y, d: () => desenharObjeto(o, cx, cy, t) }));
   for (const d of prepararDecor(m)) {
@@ -3258,9 +3357,14 @@ function desenharMapa(t) {
     const quadro = Math.floor(t / (voa ? 160 : 220) + i) % 2 ? "_2" : "";
     const andando = j.movendo || voa;
     const img = ARTE[s.arte + (andando ? quadro : "") + (s.esq ? "_e" : "")];
-    lista.push({ y: sy / TILE - 0.01 * (i + 1), d: () => { g.globalAlpha = alfa; pintarPe(img, R(sx + 8 - cx), R(sy + 16 - cy - (voa ? 4 + Math.sin(t / 250 + i) * 1.5 : 0))); g.globalAlpha = 1; } });
+    lista.push({ y: sy / TILE - 0.01 * (i + 1), d: () => {
+      g.globalAlpha = alfa;
+      // Champulinho: um quadro só (os dois desenhos trocam a marreta de mão) e as pernas mexem de verdade
+      if (!voa && typeof pintarChampMapa === "function" && pintarChampMapa(s, R(sx + 8 - cx), R(sy + 16 - cy), t, j.movendo && prog < 1)) { g.globalAlpha = 1; return; }
+      pintarPe(img, R(sx + 8 - cx), R(sy + 16 - cy - (voa ? 4 + Math.sin(t / 250 + i) * 1.5 : 0))); g.globalAlpha = 1;
+    } });
   });
-  if (!j.oculto) lista.push({ y: jy / TILE, d: () => pintarPe(spriteJogador(), R(jx + 8 - cx), R(jy + 16 - cy)) });
+  if (!j.oculto) lista.push({ y: jy / TILE, d: () => pintarVivo(spriteJogador(), R(jx + 8 - cx), R(jy + 16 - cy), t, j.movendo && prog < 1 ? prog : -1, 0) });
   lista.sort((a, b) => a.y - b.y).forEach((o) => o.d());
   desenharExtras(t, cx, cy, jx, jy);
 
@@ -3505,15 +3609,18 @@ async function iniciarBatalha(id) {
       const golpes = GOLPES[B.id][k];
       const ops = golpes.map((gp) => ({ rotulo: gp.nome, desc: gp.desc, desativado: gp.nome === "Lembrar das crianças" && B.lembrou }));
       ops.push({ rotulo: "Voltar" });
-      const r2 = await menu(ops, { container: $("#batalha-menu"), titulo: NOMES_TIME[k] });
+      const r2 = await menu(ops, { container: $("#batalha-menu"), titulo: NOMES_TIME[k], colunas: 2 });
       if (r2 >= 0 && r2 < golpes.length) acao = { tipo: "golpe", quem: k, golpe: golpes[r2] };
     }
     if (acao.tipo === "mel") {
       E.inv.mel--; B.coragem = Math.min(B.max, B.coragem + 3); Som.efeito("cura"); efeitoVisual("cura", "time");
       await msg("Todos provam um pouquinho do mel do Zangão. Que delícia! +3 corações.");
     } else {
+      B.perfeito = false;
+      if (!acao.golpe.livre && typeof tempoCerto === "function") await tempoCerto(B);
       E.B.atacante = acao.quem; E.B.tAtaque = performance.now();
       await acao.golpe.usar(B, msg);
+      if (B.perfeito && typeof bonusPerfeito === "function" && !venceu(B)) await bonusPerfeito(B, msg);
       if (acao.golpe.livre && !venceu(B)) continue;
     }
     if (venceu(B)) break;
@@ -3896,7 +4003,18 @@ function quadro(t) {
     }
     if (E.modo === "mapa" && E.mapa.atualizar) E.mapa.atualizar(t);
     if (E.modo === "mapa" && !E.ocupado && !j.movendo && !ouvintes.length) {
-      const d = ORDEM_DIRS.find((k) => segurando.has(k));
+      let d = ORDEM_DIRS.find((k) => segurando.has(k));
+      // diagonal (analógico ou duas setas): alterna um passo na vertical e um na horizontal
+      const v = segurando.has("cima") ? "cima" : segurando.has("baixo") ? "baixo" : null;
+      const h = segurando.has("esq") ? "esq" : segurando.has("dir") ? "dir" : null;
+      if (v && h) {
+        const pode = (k) => livre(j.x + DIRS[k][0], j.y + DIRS[k][1]);
+        d = (j.dir === "cima" || j.dir === "baixo") ? h : v;
+        if (!pode(d)) d = d === h ? v : h;
+      }
+      // na diagonal ele continua olhando para o lado (não fica virando de frente e de lado a cada passo)
+      if (!(v && h) && j.olhar && !d) j.dir = j.olhar;
+      j.olhar = v && h ? h : null;
       if (d) tentarAndar(d);
     }
     if (E.modo === "titulo") {
@@ -3968,15 +4086,15 @@ function espelharSuper() {
 }
 function spriteSuper() {
   if (!ARTE.sg_lado0_e) espelharSuper();
-  const j = E.jog, t = performance.now();
-  const lado = j.dir === "dir" || j.dir === "esq", esp = j.dir === "esq" ? "_e" : "";
+  const j = E.jog, t = performance.now(), dir = (j.movendo && j.olhar) || j.dir;
+  const lado = dir === "dir" || dir === "esq", esp = dir === "esq" ? "_e" : "";
   if (E.voando) {
     if (lado) return ARTE["sg_voa_lado" + (Math.floor(t / 110) % 8) + esp];
-    return ARTE[(j.dir === "cima" ? "sg_voa_cima" : "sg_voa_baixo") + (Math.floor(t / 140) % 4)];
+    return ARTE[(dir === "cima" ? "sg_voa_cima" : "sg_voa_baixo") + (Math.floor(t / 140) % 4)];
   }
   const andando = j.movendo && t - j.t0 < velPasso();
   if (lado) return ARTE["sg_lado" + (andando ? (Math.floor(t / 90) % 8) : 0) + esp];
-  return ARTE[(j.dir === "cima" ? "sg_cima" : "sg_baixo") + (andando ? (Math.floor(t / 110) % 4) : 0)];
+  return ARTE[(dir === "cima" ? "sg_cima" : "sg_baixo") + (andando ? (Math.floor(t / 110) % 4) : 0)];
 }
 
 function mostrarBotaoVoo() { const b = $("#botao-voar"); if (b) b.hidden = !E.superGod; }
@@ -4423,7 +4541,7 @@ async function parte5e6() {
     ["Fadinha Jacaré", "A coragem e a bondade já eram suas. Os animais só deram asas a elas."],
   ], { mov: "afastar" });
   E.flags.super = true;
-  await cartao("Criado para o jogo", "Treino dos presentes", "Superforça e voo");
+  await cartao("Super Godofredo", "Treino dos presentes", "Superforça e voo");
   await fade(true);
   fimDasCenas();
   E.modo = "mapa";
@@ -7732,7 +7850,7 @@ async function jogarFase(n, { retorno = "mapa", avulsa = false } = {}) {
   const musicaAntes = Som.atual;
   const modoAntes = E.modo, ocupAntes = E.ocupado;
   ui.objetivo.hidden = true;
-  await cartaoOriginal("Fase " + n + " · criada para o jogo", F.nome, F.revezamento ? "Os quatro amigos, um de cada vez" : HEROIS_P[F.heroi].nome);
+  await cartaoOriginal("Fase " + n, F.nome, F.revezamento ? "Os quatro amigos, um de cada vez" : HEROIS_P[F.heroi].nome);
   for (const [quem, txt] of F.intro) await dizer(quem, txt);
   await fade(true);
   fimDasCenas();
@@ -7886,8 +8004,17 @@ ROTEIROS.entrar_clareira = async function (J) {
     const ang = Math.atan2(-dy, dx) * 180 / Math.PI; // 0 = direita, 90 = cima
     const a = (ang + 360) % 360;
     const plataforma = typeof E !== "undefined" && E.modo === "plataforma";
+    const andandoNoMapa = typeof E !== "undefined" && E.modo === "mapa" && !ouvintes.length && !E.ocupado;
+    if (andandoNoMapa) {
+      // (2026-12-31) no mapa o analógico também anda na diagonal: 8 fatias de 45°
+      if (a >= 22.5 && a < 157.5) s.add("cima");
+      if (a >= 202.5 && a < 337.5) s.add("baixo");
+      if (a >= 112.5 && a < 247.5) s.add("esq");
+      if (a < 67.5 || a >= 292.5) s.add("dir");
+      return s;
+    }
     if (!plataforma) {
-      // Mapa, menus e o jogo das setas: só 4 direções (a mais forte), para não apertar duas sem querer.
+      // Menus e o jogo das setas: só 4 direções (a mais forte), para não apertar duas sem querer.
       if (Math.abs(dx) > Math.abs(dy)) s.add(dx > 0 ? "dir" : "esq"); else s.add(dy > 0 ? "baixo" : "cima");
       return s;
     }
@@ -8471,4 +8598,698 @@ window.abrirAlbum = async function () {
   await p;
   ui.painel.classList.remove("album");
 };
+
+// VIDA (2026-12-31) — camada de acabamento por cima do motor:
+// sombras, chão mais variado, luz e clima por lugar, partículas e textos que saltam,
+// sementes de luz escondidas, missões curtas dos animais (criadas para o jogo, não estão no livro),
+// batalha com golpe no tempo certo e moldura nas laterais, e o título com o carro passando.
+"use strict";
+
+// ================= UTILIDADES =================
+const FLUT = []; // textos que sobem no mapa (coordenadas do mundo)
+function textoFlutuante(x, y, txt, cor = "#fff3b0", tam = 7, dur = 1200) { FLUT.push({ x, y, txt, cor, tam, dur, t0: performance.now() }); }
+function desenharTextosFlut(lista, ox, oy) {
+  const agora = performance.now();
+  for (let i = lista.length - 1; i >= 0; i--) {
+    const f = lista[i], p = (agora - f.t0) / f.dur;
+    if (p >= 1) { lista.splice(i, 1); continue; }
+    const sobe = p < 0.25 ? p * 4 * 10 : 10 + (p - 0.25) * 8; // salta e depois sobe devagar
+    const esc = p < 0.12 ? 0.6 + p / 0.12 * 0.55 : p < 0.22 ? 1.15 - (p - 0.12) * 1.5 : 1;
+    g.save();
+    g.globalAlpha = p > 0.7 ? 1 - (p - 0.7) / 0.3 : 1;
+    g.font = `${f.tam * esc}px 'Pixelify Sans', sans-serif`; g.textAlign = "center";
+    g.lineWidth = 2; g.strokeStyle = "rgba(20,14,6,.85)"; g.lineJoin = "round";
+    g.strokeText(f.txt, f.x - ox, f.y - oy - sobe); g.fillStyle = f.cor; g.fillText(f.txt, f.x - ox, f.y - oy - sobe);
+    g.restore();
+  }
+}
+const CORES_ESTRELA = ["#fff3b0", "#ffd84a", "#ffffff", "#ffb3d9", "#bfe6ff"];
+function estouro(x, y, n = 18, cores = CORES_ESTRELA, forca = 1.4) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = (0.4 + Math.random()) * forca;
+    E.particulas.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.4, vida: 26 + (Math.random() * 18 | 0), cor: cores[i % cores.length] });
+  }
+}
+
+// ================= ARTE: conserto das flores da serra =================
+// A folha T01 trazia uma faixa de terra no pé de algumas peças (flores amarelas, azuis, capim):
+// copiamos as linhas de cima por cima dessa faixa.
+let artePronta = false;
+function consertarArte() {
+  if (artePronta || !ARTE.t01) return;
+  artePronta = true;
+  const src = ARTE.t01, c = document.createElement("canvas");
+  c.width = src.width; c.height = src.height;
+  const cx = c.getContext("2d"); cx.drawImage(src, 0, 0);
+  for (const id of [33, 34, 35, 36, 37, 38, 39]) {
+    const x = (id % 8) * 64, y = Math.floor(id / 8) * 64;
+    cx.drawImage(c, x, y + 50, 64, 8, x, y + 56, 64, 8);
+  }
+  ARTE.t01 = c;
+  // cor média da grama e da terra de cada folha (para as bordas do caminho)
+  for (const k of ["t01", "t02"]) {
+    const im = ARTE[k]; if (!im) continue;
+    const t = document.createElement("canvas"); t.width = 64; t.height = 64;
+    const tc = t.getContext("2d");
+    const media = (id) => {
+      tc.clearRect(0, 0, 64, 64); tc.drawImage(im, (id % 8) * 64, Math.floor(id / 8) * 64, 64, 64, 0, 0, 64, 64);
+      const d = tc.getImageData(0, 0, 64, 64).data; let r = 0, gg = 0, b = 0, n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++; }
+      return [r / n | 0, gg / n | 0, b / n | 0];
+    };
+    const gr = media(0);
+    BORDAS[k] = { grama: `rgb(${gr})`, escura: `rgb(${gr.map((v) => v * 0.72 | 0)})`, clara: `rgb(${gr.map((v) => Math.min(255, v * 1.18) | 0)})` };
+  }
+}
+const BORDAS = {};
+
+// ================= CHÃO =================
+// Grama espelhada em metade dos quadradinhos (quebra a repetição) e bordas irregulares
+// onde a terra encontra a grama.
+const gramaOrig = grama;
+grama = function (g2, px, py, tx, ty) {
+  if (hash(tx, ty, 31) < 0.5) return gramaOrig(g2, px, py, tx, ty);
+  g2.save(); g2.translate(px + 16, py); g2.scale(-1, 1); gramaOrig(g2, 0, 0, tx, ty); g2.restore();
+};
+const GRAMA_SERRA = new Set([".", ",", "F", "m"]);
+const serraOrig = desenharTileSerra;
+desenharTileSerra = function (g2, ch, px, py, tx, ty, t) {
+  const ts = E.mapa.tileset;
+  if ((ts === "t01" || ts === "t02") && (ch === "." || ch === "F") && hash(tx, ty, 33) < 0.5) {
+    g2.save(); g2.translate(px + 16, py); g2.scale(-1, 1);
+    const r = serraOrig(g2, ch, 0, 0, tx, ty, t); g2.restore(); return r;
+  }
+  const r = serraOrig(g2, ch, px, py, tx, ty, t);
+  if (r && ch === "d" && BORDAS[ts]) bordaTerra(g2, px, py, tx, ty, BORDAS[ts]);
+  return r;
+};
+function bordaTerra(g2, px, py, tx, ty, cor) {
+  const lados = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+  for (let s = 0; s < 4; s++) {
+    const [dx, dy] = lados[s], viz = celula(tx + dx, ty + dy);
+    if (viz === null || !GRAMA_SERRA.has(viz)) continue;
+    for (let i = 0; i < 8; i++) {
+      const fundo = 0.75 + Math.floor(hash(tx * 4 + s, ty * 4 + i, 41) * 3) * 0.75; // 0,75 a 2,25
+      const u = i * 2;
+      let x, y, w, h;
+      if (dy) { x = px + u; w = 2; h = fundo; y = dy < 0 ? py : py + 16 - fundo; }
+      else { y = py + u; h = 2; w = fundo; x = dx < 0 ? px : px + 16 - fundo; }
+      g2.fillStyle = cor.grama; g2.fillRect(x, y, w, h);
+      g2.fillStyle = "rgba(60,40,20,.28)"; // sombrinha da grama sobre a terra
+      if (dy) g2.fillRect(x, dy < 0 ? y + h : y - 0.5, w, 0.5); else g2.fillRect(dx < 0 ? x + w : x - 0.5, y, 0.5, h);
+      if (hash(tx + i, ty + s, 43) > 0.7) { g2.fillStyle = cor.clara; if (dy) g2.fillRect(x + 0.5, dy < 0 ? y + h - 0.5 : y, 0.75, 0.5); else g2.fillRect(dx < 0 ? x + w - 0.5 : x, y + 0.5, 0.5, 0.75); }
+    }
+  }
+}
+// manchas suaves de luz e sombra sobre a grama (ruído de baixa frequência)
+function ruidoSuave(x, y) {
+  const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
+  const s = (v) => v * v * (3 - 2 * v);
+  const a = hash(x0, y0, 51), b = hash(x0 + 1, y0, 51), c = hash(x0, y0 + 1, 51), d = hash(x0 + 1, y0 + 1, 51);
+  return a + (b - a) * s(fx) + (c - a) * s(fy) + (a - b - c + d) * s(fx) * s(fy);
+}
+const GRAMAS = new Set([".", ",", "s", "F", "m", "H"]);
+function manchasDoChao(cx, cy) {
+  const m = E.mapa; if (m.interno || m.tileset === "t04") return;
+  const tx0 = Math.floor(cx / 16), ty0 = Math.floor(cy / 16);
+  for (let ty = ty0; ty <= ty0 + VH / 16 + 1; ty++) for (let tx = tx0; tx <= tx0 + VW / 16 + 1; tx++) {
+    const ch = celula(tx, ty);
+    if (ch === null || !GRAMAS.has(ch)) continue;
+    for (let q = 0; q < 4; q++) { // quatro pedaços por quadradinho, para a mancha ter borda macia
+      const qx = tx + (q % 2) / 2, qy = ty + (q >> 1) / 2;
+      const n = ruidoSuave(qx / 3.2, qy / 3.2) - 0.5;
+      if (Math.abs(n) < 0.12) continue;
+      g.fillStyle = n > 0 ? `rgba(255,250,190,${(n - 0.12) * 0.22})` : `rgba(10,40,20,${(-n - 0.12) * 0.3})`;
+      g.fillRect(qx * 16 - cx, qy * 16 - cy, 8, 8);
+    }
+  }
+}
+
+// ================= SOMBRAS =================
+function sombra(x, y, rx, a = 0.24) {
+  g.fillStyle = `rgba(16,28,10,${a})`;
+  g.beginPath(); g.ellipse(x, y, rx, Math.max(1.2, rx * 0.34), 0, 0, 7); g.fill();
+}
+function desenharSombras(t, cx, cy, jx, jy) {
+  consertarArte();
+  manchasDoChao(cx, cy);
+  desenharSementes(t, cx, cy);
+  desenharMissoesChao(t, cx, cy);
+  const m = E.mapa, a = m.interno ? 0.16 : 0.24, j = E.jog;
+  if (!j.oculto) {
+    const w = larg(spriteJogador());
+    if (E.voando) sombra(jx + 8 - cx, jy + 15 - cy, Math.max(3, w * 0.22), a * 0.6);
+    else sombra(jx + 8 - cx, jy + 15.4 - cy, Math.max(4, w * 0.34), a);
+  }
+  const prog = j.movendo ? Math.min(1, (performance.now() - j.t0) / velPasso()) : 1;
+  for (const s of E.seg) {
+    const sx = (s.px + (s.x - s.px) * prog) * 16, sy = (s.py + (s.y - s.py) * prog) * 16;
+    if (Math.hypot(sx - jx, sy - jy) < 6) continue;
+    const voa = s.arte !== "champulinho";
+    sombra(sx + 8 - cx, sy + 15.4 - cy, voa ? 3.2 : 4.5, voa ? a * 0.55 : a);
+  }
+  for (const p of pessoasNoMapa(t)) {
+    if (p.o && (p.o.nada || p.o.invisivel)) continue;
+    const voa = p.o && p.o.flutua;
+    sombra(p.x * 16 - cx, p.y * 16 - cy - 0.6, Math.max(3, Math.min(14, p.w * 0.33)), voa ? a * 0.55 : a);
+  }
+}
+
+// ================= LUZ E CLIMA =================
+// Criado para o jogo: cada lugar ganha um clima que combina com a história do capítulo.
+const CLIMA = {
+  estrada: { raios: 1, borboletas: 1 },
+  riacho: { raios: 0.8, libelulas: 1, polen: 0.5 },
+  clareira: { raios: 1, polen: 1, borboletas: 1 },
+  cidade: { tom: "rgba(255,200,140,.05)" },
+  serra: { vinheta: 0.28 },
+  treino: { raios: 1.2, polen: 1, borboletas: 1 },
+  tempestade: { chuva: 1, vinheta: 0.35 },
+  raizes: { vagalumes: 1, tom: "rgba(70,40,110,.10)", vinheta: 0.3 },
+  cavernas: { vagalumes: 0.7, tom: "rgba(20,30,60,.16)", vinheta: 0.45 },
+  redes: { raios: 0.8, polen: 1 },
+  praca: { vagalumes: 0.6, vinheta: 0.3 },
+  encontro: { tom: "rgba(20,24,70,.20)", vagalumes: 1.2, vinheta: 0.38 },
+};
+const PONTOS = Array.from({ length: 24 }, (_, i) => ({ a: hash(i, 1, 61), b: hash(i, 2, 61), c: hash(i, 3, 61), d: hash(i, 4, 61) }));
+let vinhetaCache = null;
+function vinheta(forca) {
+  const k = VW + "x" + VH + "x" + forca;
+  if (!vinhetaCache || vinhetaCache.k !== k) {
+    const gr = g.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.35, VW / 2, VH / 2, Math.max(VW, VH) * 0.72);
+    gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(1, `rgba(6,10,4,${forca})`);
+    vinhetaCache = { k, gr };
+  }
+  g.fillStyle = vinhetaCache.gr; g.fillRect(0, 0, VW, VH);
+}
+let relampago = 0, proxRelampago = 0;
+function desenharClima(t, cx, cy) {
+  const m = E.mapa, c = CLIMA[E.nomeMapa];
+  if (!c || m.interno) { if (!m.interno) vinheta(0.18); return; }
+  const s = t / 1000;
+  if (c.tom) { g.fillStyle = c.tom; g.fillRect(0, 0, VW, VH); }
+  if (c.raios) {
+    // raios de sol entrando entre as árvores, em diagonal; andam um pouco com a câmera
+    g.save(); g.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 4; i++) {
+      const base = ((i * 97 + 40 - cx * 0.25) % (VW + 120)) - 60, larg_ = 14 + i * 5;
+      const al = (0.035 + 0.025 * Math.sin(s * 0.6 + i * 1.9)) * c.raios;
+      g.fillStyle = `rgba(255,236,170,${Math.max(0, al)})`;
+      g.beginPath(); g.moveTo(base, -4); g.lineTo(base + larg_, -4); g.lineTo(base + larg_ + 70, VH + 4); g.lineTo(base + 70, VH + 4); g.fill();
+    }
+    g.restore();
+  }
+  if (c.polen) {
+    for (let i = 0; i < 18 * c.polen; i++) {
+      const p = PONTOS[i % 24];
+      const x = ((p.a * VW * 1.3 + Math.sin(s * 0.7 + i) * 8 - cx * 0.4) % VW + VW) % VW;
+      const y = (((p.b * VH - s * (3 + p.c * 4)) % VH) + VH) % VH;
+      g.fillStyle = `rgba(255,250,210,${0.35 + 0.35 * Math.sin(s * 3 + i)})`; g.fillRect(x, y, 0.75, 0.75);
+    }
+  }
+  if (c.borboletas) {
+    for (let i = 0; i < 3; i++) {
+      const p = PONTOS[i + 5];
+      const x = (((p.a * VW + s * (9 + i * 3) - cx * 0.6) % (VW + 40)) + VW + 40) % (VW + 40) - 20;
+      const y = p.b * VH * 0.8 + 10 + Math.sin(s * 1.3 + i * 2) * 10;
+      const asa = Math.abs(Math.sin(s * 14 + i)) * 1.8 + 0.3;
+      const cor = ["#ffd84a", "#ff9ad5", "#9fd8ff"][i];
+      g.fillStyle = cor; g.fillRect(x - asa, y - 1, asa, 1.6); g.fillRect(x + 0.5, y - 1, asa, 1.6);
+      g.fillStyle = "#3b2a12"; g.fillRect(x, y - 1, 0.5, 2);
+    }
+  }
+  if (c.libelulas) {
+    for (let i = 0; i < 2; i++) {
+      const x = VW * (0.3 + i * 0.4) + Math.sin(s * 0.9 + i * 3) * 30 + Math.sin(s * 5 + i) * 2;
+      const y = 4.6 * 16 - cy + Math.cos(s * 0.7 + i) * 10;
+      g.fillStyle = "rgba(220,240,255,.7)"; g.fillRect(x - 2, y - 0.5, 4, 0.75);
+      g.fillStyle = "#3aa0d8"; g.fillRect(x - 0.4, y - 1.5, 0.8, 3.5);
+    }
+  }
+  if (c.vagalumes) {
+    for (let i = 0; i < 16 * c.vagalumes; i++) {
+      const p = PONTOS[i % 24];
+      const x = ((p.a * VW * 1.4 + Math.sin(s * (0.3 + p.c * 0.4) + i) * 22 - cx * 0.3) % VW + VW) % VW;
+      const y = ((p.b * VH + Math.cos(s * (0.25 + p.d * 0.3) + i * 2) * 14 - cy * 0.3) % VH + VH) % VH;
+      const b = Math.max(0, Math.sin(s * (1.2 + p.d) + i * 1.7));
+      if (b < 0.05) continue;
+      g.fillStyle = `rgba(230,255,150,${0.14 * b})`; g.beginPath(); g.arc(x, y, 3.2, 0, 7); g.fill();
+      g.fillStyle = `rgba(250,255,200,${0.85 * b})`; g.fillRect(x - 0.5, y - 0.5, 1, 1);
+    }
+  }
+  if (c.chuva && !E.flags.cap5_juntos) {
+    g.strokeStyle = "rgba(200,215,255,.35)"; g.lineWidth = 0.5; g.beginPath();
+    for (let i = 0; i < 70; i++) {
+      const p = PONTOS[i % 24], k = i * 0.37;
+      const y = (((p.b + k) * VH * 1.3 + s * 260) % (VH + 20)) - 10;
+      const x = (((p.a + k * 1.7) * VW * 1.2 - s * 60 - y * 0.25) % (VW + 20) + VW + 20) % (VW + 20) - 10;
+      g.moveTo(x, y); g.lineTo(x - 1.5, y + 6);
+    }
+    g.stroke();
+    if (t > proxRelampago) { relampago = t; proxRelampago = t + 7000 + Math.random() * 7000; if (proxRelampago - 7000 > 1000) Som.efeito("trovao"); }
+    const r = t - relampago;
+    if (r < 360) { g.fillStyle = `rgba(235,240,255,${r < 80 ? 0.35 : r < 160 ? 0.05 : r < 230 ? 0.25 : 0.25 * (1 - (r - 230) / 130)})`; g.fillRect(0, 0, VW, VH); }
+  }
+  vinheta(c.vinheta || 0.2);
+}
+
+// ================= SEMENTES DE LUZ =================
+// Criado para o jogo: 3 sementes escondidas em cada lugar ao ar livre.
+// A cada 9, a equipe ganha +1 coração de coragem nas batalhas; com todas, Godofredo deixa um rastro de brilho.
+const MAPAS_SEMENTES = ["estrada", "riacho", "clareira", "cidade", "serra", "treino", "tempestade", "raizes", "cavernas", "redes", "praca", "encontro"];
+const TOTAL_SEMENTES = MAPAS_SEMENTES.length * 3;
+let SEM = null;
+const chaveSementes = () => "floresta-encantada-sementes-" + espacoAtual();
+function sementes() {
+  const k = chaveSementes();
+  if (!SEM || SEM.k !== k) { let d = null; try { d = JSON.parse(localStorage.getItem(k)); } catch (_) {} SEM = { k, pos: (d && d.pos) || {}, pegas: (d && d.pegas) || {} }; }
+  return SEM;
+}
+function guardarSementes() { const s = sementes(); try { localStorage.setItem(s.k, JSON.stringify({ pos: s.pos, pegas: s.pegas })); } catch (_) {} }
+function totalSementes() { const s = sementes(); return Object.values(s.pegas).reduce((n, l) => n + l.length, 0); }
+function bonusCoragem() { return Math.min(3, Math.floor(totalSementes() / 9)) + (E.flags.missao_cancao ? 1 : 0) + (E.flags.missao_coelho ? 1 : 0); }
+function escolherSementes(nome) {
+  const m = E.mapa, H = m.grade.length, W = m.grade[0].length, ini = [E.jog.x, E.jog.y];
+  const proibido = new Set();
+  for (const r of [...(m.saidas || []), ...(m.gatilhos || [])]) for (let y = r.y - 1; y < r.y + r.a + 1; y++) for (let x = r.x - 1; x < r.x + r.l + 1; x++) proibido.add(x + "," + y);
+  const visto = new Set([ini + ""]), fila = [ini], dist = { [ini + ""]: 0 }, cand = [];
+  while (fila.length) {
+    const [x, y] = fila.shift();
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy, k = nx + "," + ny;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H || visto.has(k) || !livre(nx, ny)) continue;
+      visto.add(k); dist[k] = dist[x + "," + y] + 1; fila.push([nx, ny]);
+      if (dist[k] >= 4 && !proibido.has(k) && !objetoEm(nx, ny)) cand.push([nx, ny]);
+    }
+  }
+  let sem = 0; for (const ch of nome) sem = sem * 31 + ch.charCodeAt(0);
+  cand.sort((a, b) => hash(a[0], a[1], sem % 997) - hash(b[0], b[1], sem % 997));
+  // longe da entrada e longe umas das outras, de preferência nos cantos
+  cand.sort((a, b) => (dist[b + ""] > 6) - (dist[a + ""] > 6));
+  const esc = [];
+  for (const c of cand) { if (esc.every((e) => Math.abs(e[0] - c[0]) + Math.abs(e[1] - c[1]) >= 5)) esc.push(c); if (esc.length === 3) break; }
+  return esc;
+}
+function prepararSementes() {
+  const nome = E.nomeMapa;
+  if (E.modo === "titulo" || !MAPAS_SEMENTES.includes(nome)) return;
+  const s = sementes();
+  if (!s.pos[nome]) { s.pos[nome] = escolherSementes(nome); s.pegas[nome] = s.pegas[nome] || []; guardarSementes(); }
+}
+function desenharSementes(t, cx, cy) {
+  if (E.modo !== "mapa") return;
+  const s = sementes(), l = s.pos[E.nomeMapa]; if (!l) return;
+  const pegas = s.pegas[E.nomeMapa] || [], im = ARTE.icone_semente;
+  l.forEach(([x, y], i) => {
+    if (pegas.includes(i)) return;
+    const px = x * 16 + 8 - cx, py = y * 16 + 8 - cy;
+    if (px < -10 || py < -10 || px > VW + 10 || py > VH + 10) return;
+    const b = (Math.sin(t / 260 + i * 2) + 1) / 2, sobe = Math.sin(t / 380 + i) * 1.5;
+    g.fillStyle = `rgba(255,230,120,${0.12 + b * 0.16})`; g.beginPath(); g.arc(px, py + sobe - 1, 6 + b * 1.5, 0, 7); g.fill();
+    sombra(px, py + 6, 2.6, 0.2);
+    if (im) g.drawImage(im, R(px - 3.5), R(py - 5 + sobe), 7, 9);
+    if ((Math.floor(t / 140) + i * 3) % 9 === 0) { g.fillStyle = "#fffbe0"; g.fillRect(R(px + 2.5), R(py - 5 + sobe), 1, 1); }
+  });
+}
+function pegarSemente() {
+  const nome = E.nomeMapa, s = sementes(), l = s.pos[nome]; if (!l) return;
+  const i = l.findIndex(([x, y]) => x === E.jog.x && y === E.jog.y);
+  if (i < 0 || (s.pegas[nome] || []).includes(i)) return;
+  const antes = bonusCoragem();
+  (s.pegas[nome] = s.pegas[nome] || []).push(i); guardarSementes();
+  const n = totalSementes();
+  Som.efeito("semente");
+  estouro(E.jog.x * 16 + 8, E.jog.y * 16 + 6, 20, ["#fff3b0", "#ffd84a", "#ffffff", "#c6ff5e"]);
+  textoFlutuante(E.jog.x * 16 + 8, E.jog.y * 16 - 14, `Semente de luz ${n}/${TOTAL_SEMENTES}`, "#ffe98a", 6.5, 1600);
+  if (bonusCoragem() > antes) setTimeout(() => dica(`${n} sementes de luz! A equipe ganha +1 coração de coragem nas batalhas.`), 700);
+  else if (n === TOTAL_SEMENTES) setTimeout(() => dica("Todas as sementes de luz! Agora o Godofredo deixa um rastro de brilho por onde passa."), 700);
+  else if (n === 1) setTimeout(() => dica("Uma semente de luz! Há três escondidas em cada lugar da floresta."), 700);
+}
+
+// ================= MISSÕES DOS ANIMAIS =================
+// Criado para o jogo (não está no livro): três missões curtas e opcionais na primeira aventura.
+// 1) Os filhotes do passarinho (estrada, riacho e clareira): achar três filhotes perdidos.
+// 2) A canção do passarinho (riacho, depois do riacho limpo): repetir a música com as setas.
+// 3) Esconde-esconde do coelhinho (clareira, depois da rede): achar a moita que treme.
+const FILHOTES = [{ mapa: "estrada", x: 14, y: 7 }, { mapa: "riacho", x: 15, y: 10 }, { mapa: "clareira", x: 5, y: 14 }];
+FILHOTES.forEach((f, i) => MAPAS[f.mapa].objetos.push({ id: "filhote" + i, x: f.x, y: f.y, arte: "passaro", roteiro: "filhote", idx: i, flutua: true, quando: (fl) => fl.missao_filhotes_pedido && !fl["filhote" + i] }));
+MAPAS.estrada.objetos.push({ id: "mae_passaro", x: 5, y: 3, arte: "an_passaro_olha", roteiro: "mae_passaro", quando: (f) => f.intro });
+MAPAS.riacho.objetos.push({ id: "cantor", x: 5, y: 2, arte: "an_passaro_canta", roteiro: "cancao", quando: (f) => f.riacho_limpo });
+const ESCONDE = [[7, 12], [18, 11], [1, 10]];
+MAPAS.clareira.objetos.push({ id: "coelho_esconde", x: 10, y: 14, arte: "an_coelho_a", roteiro: "esconde", quando: (f) => f.rede_salva && !(f.esconde > 0 && f.esconde <= ESCONDE.length) });
+ESCONDE.forEach(([x, y], i) => MAPAS.clareira.objetos.push({ id: "moita" + i, x, y, roteiro: "achar_coelho", idx: i, invisivel: true, quando: (f) => f.rede_salva && f.esconde === i + 1 }));
+
+Object.assign(ROTEIROS, {
+  async mae_passaro(J) {
+    const f = J.flags;
+    if (f.missao_filhotes) { await J.dizer("Mamãe passarinho", "Piu, piu! Meus filhotes não param de falar do Godofredo. Obrigada!"); return; }
+    const achados = [0, 1, 2].filter((i) => f["filhote" + i]).length;
+    if (!f.missao_filhotes_pedido) {
+      await J.dizer("Mamãe passarinho", "Piu... Com a confusão na floresta, meus três filhotes se perderam!");
+      await J.dizer("Mamãe passarinho", "Um ficou aqui pela estrada, outro foi para o riacho e outro para a clareira. Você me ajuda a achá-los?");
+      J.marcar("missao_filhotes_pedido");
+      await J.dizer("Godofredo", "Claro! Vou procurar com cuidado.");
+      dica("Missão: ache os 3 filhotes (estrada, riacho e clareira).");
+      return;
+    }
+    if (achados < 3) { await J.dizer("Mamãe passarinho", `Já voltaram ${achados} de 3. Falta pouco! Procure na estrada, no riacho e na clareira.`); return; }
+    await J.dizer("Mamãe passarinho", "Todos em casa! Piu, piu, piu! Leve este mel, para dar coragem nas batalhas.");
+    J.marcar("missao_filhotes");
+    J.brilho(5, 3);
+    await J.dar("mel", 2);
+  },
+  async filhote(J, o) {
+    J.marcar("filhote" + o.idx);
+    Som.efeito("plim");
+    estouro(o.x * 16 + 8, o.y * 16 + 4, 16, ["#bfe6ff", "#ffffff", "#ffd84a"]);
+    const n = [0, 1, 2].filter((i) => J.flags["filhote" + i]).length;
+    await J.dizer("Filhote", `Piu! Você me achou! Vou voar de volta para a mamãe. (${n}/3)`);
+    if (n === 3) dica("Os três filhotes voltaram! Fale com a mamãe passarinho na estrada.");
+  },
+  async cancao(J) {
+    if (J.flags.missao_cancao) { await J.dizer("Passarinho cantor", "Piu-piu-piu! Lembra da nossa canção? Ela dá coragem!"); return; }
+    await J.dizer("Passarinho cantor", "O riacho voltou a brilhar! Que tal aprender minha canção? Cada nota é uma seta.");
+    const r = await J.escolher("Aprender a canção?", ["Vamos!", "Agora não"]);
+    if (r !== 0) return;
+    for (const tam of [3, 4, 5]) {
+      const seq = Array.from({ length: tam }, () => Math.floor(Math.random() * 4));
+      while (true) {
+        await tocarSequencia(seq);
+        const ok = await repetirSequencia(seq);
+        if (ok) { Som.efeito("estrelinha"); textoFlutuante(5 * 16 + 8, 2 * 16 - 6, tam < 5 ? "Isso!" : "Perfeito!", "#ffe98a", 7); await J.esperar(600); break; }
+        Som.efeito("erro");
+        await J.dizer("Passarinho cantor", "Quase! Vamos ouvir de novo, bem devagar.");
+      }
+    }
+    J.marcar("missao_cancao");
+    J.brilho(5, 2);
+    await J.dizer("Passarinho cantor", "Que lindo! Agora essa canção mora no seu coração.");
+    await J.dizer("", "Canção da coragem: a equipe ganha +1 coração de coragem em todas as batalhas!");
+  },
+  async esconde(J) {
+    const f = J.flags;
+    if (f.missao_coelho) { await J.dizer("Coelhinho", "Você é o melhor caçador de esconderijos da floresta!"); return; }
+    await J.dizer("Coelhinho", "Agora que os pássaros estão livres, vamos brincar de esconde-esconde? Eu me escondo nas moitas!");
+    await J.dizer("Coelhinho", "Siga minhas pegadas e procure a moita que treme. Fique de frente para ela e fale!");
+    const r = await J.escolher("Brincar de esconde-esconde?", ["Vamos!", "Agora não"]);
+    if (r !== 0) return;
+    Som.efeito("sapo"); estouro(10 * 16 + 8, 14 * 16 + 6, 14, ["#ffffff", "#e8d8c0"]);
+    ESC_PEGADAS.de = [10, 14]; J.marcar("esconde", 1);
+  },
+  async achar_coelho(J, o) {
+    const i = o.idx, [x, y] = ESCONDE[i];
+    Som.efeito("plim"); estouro(x * 16 + 8, y * 16 + 6, 16, ["#7fbf4a", "#c9a23a", "#ffffff"]);
+    textoFlutuante(x * 16 + 8, y * 16 - 8, "Achou!", "#ffe98a", 8);
+    if (i < ESCONDE.length - 1) {
+      await J.dizer("Coelhinho", ["Ah, me achou! Agora vou me esconder melhor...", "De novo?! Você tem olhos de águia! Última vez!"][i] || "Achou!");
+      ESC_PEGADAS.de = [x, y]; J.marcar("esconde", i + 2);
+    } else {
+      J.marcar("esconde", 99); J.marcar("missao_coelho");
+      await J.dizer("Coelhinho", "Você me achou todas as vezes! Vou contar para toda a floresta.");
+      await J.dizer("", "Amigo da floresta: a equipe ganha +1 coração de coragem em todas as batalhas!");
+    }
+  },
+});
+const ESC_PEGADAS = { de: null };
+const CANTO = { dir: -1, t0: 0, ok: null };
+const SETAS = ["cima", "dir", "baixo", "esq"], CORES_NOTA = ["#ff7a7a", "#ffd84a", "#7ad8ff", "#a6f07a"];
+async function tocarSequencia(seq) {
+  const J_ = __J;
+  await J_.esperar(400);
+  for (const n of seq) { CANTO.dir = n; CANTO.t0 = performance.now(); Som.efeito("nota" + n); await J_.esperar(560); CANTO.dir = -1; await J_.esperar(120); }
+}
+function repetirSequencia(seq) {
+  return new Promise((ok) => {
+    let i = 0;
+    dica("Sua vez! Repita a canção com as setas.");
+    const tirar = aoBotao((k) => {
+      const n = SETAS.indexOf(k);
+      if (n < 0) return;
+      CANTO.dir = n; CANTO.t0 = performance.now(); CANTO.eu = true; Som.efeito("nota" + n);
+      if (n !== seq[i]) { tirar(); setTimeout(() => { CANTO.dir = -1; ok(false); }, 350); return; }
+      i++;
+      if (i === seq.length) { tirar(); setTimeout(() => { CANTO.dir = -1; ok(true); }, 350); }
+    });
+  });
+}
+function desenharSeta(x, y, n, al) {
+  g.save(); g.translate(x, y); g.rotate(n * Math.PI / 2); g.globalAlpha = al;
+  g.fillStyle = "rgba(20,14,6,.8)"; g.beginPath(); g.moveTo(0, -6.5); g.lineTo(6, 0.5); g.lineTo(2.2, 0.5); g.lineTo(2.2, 5.5); g.lineTo(-2.2, 5.5); g.lineTo(-2.2, 0.5); g.lineTo(-6, 0.5); g.fill();
+  g.fillStyle = CORES_NOTA[n]; g.beginPath(); g.moveTo(0, -5); g.lineTo(4.5, 0); g.lineTo(1.4, 0); g.lineTo(1.4, 4.5); g.lineTo(-1.4, 4.5); g.lineTo(-1.4, 0); g.lineTo(-4.5, 0); g.fill();
+  g.restore();
+}
+function desenharMissoesChao(t, cx, cy) {
+  if (E.modo !== "mapa") return;
+  // moita que treme e as pegadas até ela
+  if (E.nomeMapa === "clareira" && E.flags.esconde >= 1 && E.flags.esconde <= ESCONDE.length) {
+    const [x, y] = ESCONDE[E.flags.esconde - 1], de = ESC_PEGADAS.de || [10, 14];
+    const passos = Math.max(2, Math.round(Math.hypot(x - de[0], y - de[1]) * 1.5));
+    for (let k = 1; k < passos; k++) {
+      const u = k / passos, px = (de[0] + (x - de[0]) * u) * 16 + 8 - cx, py = (de[1] + (y - de[1]) * u) * 16 + 11 - cy;
+      const lado = k % 2 ? -1.6 : 1.6;
+      g.fillStyle = "rgba(80,56,30,.38)"; g.fillRect(R(px + lado), R(py), 1.5, 1.25); g.fillRect(R(px + lado - 0.5), R(py - 1.25), 0.75, 0.75); g.fillRect(R(px + lado + 1.25), R(py - 1.25), 0.75, 0.75);
+    }
+    const ciclo = t % 1700;
+    if (ciclo < 420) {
+      const dx = Math.sin(ciclo / 30) * 1.2;
+      g.fillStyle = "rgba(40,90,30,.55)"; g.fillRect(R(x * 16 + 3 + dx - cx), R(y * 16 + 2 - cy), 10, 3);
+      if (ciclo < 30) for (let i = 0; i < 4; i++) E.particulas.push({ x: x * 16 + 8, y: y * 16 + 3, vx: (Math.random() - .5) * 1.2, vy: -Math.random() * 0.8, vida: 22, cor: ["#7fbf4a", "#9bd15a"][i % 2] });
+      g.fillStyle = "#f4e8d8"; g.fillRect(R(x * 16 + 5 - cx), R(y * 16 - 2 - cy + (ciclo < 200 ? 0 : 1)), 1.5, 3); g.fillRect(R(x * 16 + 9 - cx), R(y * 16 - 2 - cy + (ciclo < 200 ? 0 : 1)), 1.5, 3);
+    }
+  }
+}
+function desenharMissoesSobre(t, cx, cy) {
+  if (E.nomeMapa === "riacho" && CANTO.dir >= 0) {
+    const p = Math.min(1, (performance.now() - CANTO.t0) / 160);
+    desenharSeta(5 * 16 + 8 - cx + (CANTO.eu ? 0 : 0), 2 * 16 - 14 - cy - p * 3, CANTO.dir, p);
+    g.fillStyle = CORES_NOTA[CANTO.dir]; g.font = "7px 'Pixelify Sans', sans-serif"; g.textAlign = "center";
+    g.fillText("♪", 5 * 16 + 18 - cx, 2 * 16 - 10 - cy - p * 5); g.textAlign = "start";
+  }
+}
+// Linhas da mochila: sementes e missões
+const mochilaOrig = htmlMochila;
+htmlMochila = function (emBatalha) {
+  let h = mochilaOrig(emBatalha);
+  if (emBatalha) return h;
+  const n = totalSementes(), b = bonusCoragem();
+  h += `<p class="meta"><img src="${ARTE.icone_semente ? ARTE.icone_semente.toDataURL() : ""}" alt="" style="height:1.2em;vertical-align:-.25em;image-rendering:pixelated"> Sementes de luz: <strong>${n}/${TOTAL_SEMENTES}</strong>${b ? ` · +${b} coração${b > 1 ? "ões" : ""} de coragem nas batalhas` : " · a cada 9, +1 coração nas batalhas"}</p>`;
+  const f = E.flags, miss = [];
+  if (f.missao_filhotes_pedido || f.missao_filhotes) miss.push((f.missao_filhotes ? "✔ " : "• ") + "Filhotes do passarinho" + (f.missao_filhotes ? "" : ` (${[0, 1, 2].filter((i) => f["filhote" + i]).length}/3)`));
+  if (f.missao_cancao) miss.push("✔ Canção da coragem");
+  if (f.missao_coelho) miss.push("✔ Esconde-esconde do coelhinho");
+  else if (f.esconde >= 1) miss.push("• Esconde-esconde do coelhinho");
+  if (miss.length) h += `<p class="meta">Missões dos animais: ${miss.join(" · ")}</p>`;
+  return h;
+};
+
+// ================= MAPA: ganchos =================
+const carregarOrig2 = carregarMapa;
+carregarMapa = function () { const r = carregarOrig2.apply(this, arguments); try { prepararSementes(); } catch (e) { console.error(e); } return r; };
+const aoChegarOrig = aoChegarExtra;
+aoChegarExtra = function () { try { pegarSemente(); } catch (e) { console.error(e); } return aoChegarOrig.apply(this, arguments); };
+const apagarOrig = apagarSave;
+apagarSave = function () { try { localStorage.removeItem(chaveSementes()); SEM = null; } catch (_) {} return apagarOrig.apply(this, arguments); };
+const darOrig = J.dar;
+J.dar = function (i, q = 1) {
+  estouro(E.jog.x * 16 + 8, E.jog.y * 16 + 2, 22);
+  textoFlutuante(E.jog.x * 16 + 8, E.jog.y * 16 - 16, "+" + (q > 1 ? q + " " : "") + ITENS[i].nome, "#fff3b0", 6.5, 1500);
+  return darOrig.call(this, i, q);
+};
+let ultPassoSom = -1;
+const mapaOrig2 = desenharMapa;
+desenharMapa = function (t) {
+  const j = E.jog;
+  if (E.modo === "titulo") {
+    // título: o carro do Godofredo passa pela estrada, levantando poeira
+    const x = ((t / 75) % 46) - 8;
+    E.objPos.carro = { x, y: 5 }; E.dirigindo = true;
+    if (Math.random() < 0.5) E.particulas.push({ x: x * 16 - 2, y: 5 * 16 + 18, vx: -0.3 - Math.random() * 0.3, vy: -0.1 - Math.random() * 0.15, vida: 24, cor: "rgba(170,135,90,.5)" });
+  }
+  if (E.modo === "mapa" && j.passo !== ultPassoSom) {
+    if (ultPassoSom >= 0 && j.movendo && !j.oculto && !E.voando && !E.dirigindo) Som.efeito("passo");
+    ultPassoSom = j.passo;
+    if (j.movendo && !j.oculto && totalSementes() >= TOTAL_SEMENTES) for (let i = 0; i < 3; i++) E.particulas.push({ x: j.x * 16 + 8 + (Math.random() - .5) * 8, y: j.y * 16 + 4 + Math.random() * 10, vx: (Math.random() - .5) * 0.3, vy: -0.2 - Math.random() * 0.3, vida: 30, cor: CORES_ESTRELA[i] });
+  }
+  mapaOrig2.apply(this, arguments);
+  if (E.modo !== "mapa" && E.modo !== "titulo") return;
+  try {
+    const cx = E.cam.x, cy = E.cam.y;
+    desenharMissoesSobre(t, cx, cy);
+    desenharClima(t, cx, cy);
+    desenharTextosFlut(FLUT, cx, cy);
+  } catch (e) { console.error(e); }
+};
+
+// ================= BATALHA =================
+const BP = [], BFLUT = [];
+let tremorB = 0;
+const ONOMATOPEIAS = ["Plim!", "Zás!", "Pof!", "Uau!", "Bzz!", "Toma!"];
+const efeitoOrig = efeitoVisual;
+efeitoVisual = function (tipo, alvo = "inimigo") {
+  const r = efeitoOrig.apply(this, arguments);
+  if (!E.B) return r;
+  if (tipo === "vitoria") {
+    for (let i = 0; i < 60; i++) BP.push({ x: 120 + (Math.random() - .5) * 200, y: -5 - Math.random() * 40, vx: (Math.random() - .5) * 0.6, vy: 0.4 + Math.random() * 0.8, vida: 140, cor: ["#ffd84a", "#ff7ab8", "#7ad8ff", "#a6f07a", "#ffffff"][i % 5], tam: 2, conf: true, gira: Math.random() * 6 });
+  } else if (alvo === "inimigo" || alvo === "rede") {
+    const x = alvo === "rede" ? 128 : 186, y = alvo === "rede" ? 52 : 62;
+    if (!["escudo", "cura", "dano", "bolha"].includes(tipo)) {
+      for (let i = 0; i < 16; i++) { const a = Math.random() * 7, v = 0.6 + Math.random() * 1.4; BP.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.5, vida: 34, cor: CORES_ESTRELA[i % 5], tam: 1.5, grav: 0.04 }); }
+      setTimeout(() => BFLUT.push({ x: x + (Math.random() - .5) * 20, y: y - 18, txt: ONOMATOPEIAS[Math.floor(Math.random() * ONOMATOPEIAS.length)], cor: "#fff3b0", tam: 9, dur: 900, t0: performance.now() }), 250);
+      tremorB = performance.now() + 220;
+    }
+  }
+  return r;
+};
+let ultCoragem = null, ultIdB = null;
+function vigiarCoragem() {
+  const B = E.B;
+  if (!B) { ultCoragem = null; return; }
+  if (ultIdB !== B) { ultIdB = B; ultCoragem = B.coragem; return; }
+  if (B.coragem !== ultCoragem) {
+    const d = B.coragem - ultCoragem;
+    BFLUT.push({ x: 68, y: 50, txt: (d > 0 ? "+" : "") + d + " ♥", cor: d > 0 ? "#a6f07a" : "#ff8a8a", tam: 9, dur: 1100, t0: performance.now() });
+    if (d < 0) tremorB = performance.now() + 300;
+    ultCoragem = B.coragem;
+  }
+}
+// golpe no tempo certo: um círculo se fecha sobre o vilão; apertar A (ou tocar) quando ele encaixa
+const ANEL = { ativo: false };
+function tempoCerto(B) {
+  return new Promise(async (ok) => {
+    if (!E.flags.tutorial_tempo) {
+      E.flags.tutorial_tempo = true;
+      await msgBatalha("Novo! Quando o círculo dourado encaixar no do meio, aperte A ou toque na tela: golpe perfeito dá +1 coração.");
+      $("#batalha-log").hidden = true;
+    }
+    const dur = 1150, t0 = performance.now();
+    Object.assign(ANEL, { ativo: true, t0, dur, res: null });
+    let feito = false;
+    const fim = (apertou) => {
+      if (feito) return; feito = true;
+      tirar(); window.removeEventListener("pointerdown", toque, true); clearTimeout(tm);
+      const p = (performance.now() - t0) / dur;
+      const perf = apertou && Math.abs(p - 0.8) < 0.1, bom = apertou && Math.abs(p - 0.8) < 0.2;
+      ANEL.res = perf ? "Perfeito!" : bom ? "Bom!" : apertou ? "Cedo!" : "";
+      ANEL.tRes = performance.now();
+      if (perf) { B.perfeito = true; Som.efeito("perfeito"); for (let i = 0; i < 20; i++) { const a = Math.random() * 7, v = 0.8 + Math.random(); BP.push({ x: 186, y: 60, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vida: 30, cor: "#ffe98a", tam: 1.5 }); } }
+      else if (apertou) Som.efeito("tique");
+      setTimeout(() => { ANEL.ativo = false; ok(); }, perf || bom ? 380 : 200);
+    };
+    const tirar = aoBotao((k) => { if (k === "A") fim(true); });
+    const toque = (ev) => { if (ev.target.closest && ev.target.closest(".meio, .botao-som, [data-acao='menu']")) return; fim(true); };
+    window.addEventListener("pointerdown", toque, true);
+    const tm = setTimeout(() => fim(false), dur * 1.05);
+  });
+}
+async function bonusPerfeito(B, msg) {
+  if (B.coragem >= B.max) return;
+  B.coragem = Math.min(B.max, B.coragem + 1);
+  Som.efeito("cura"); efeitoOrig("cura", "time");
+  await msg("Golpe perfeito! A equipe ganha +1 coração de coragem.");
+}
+function desenharAnel(t) {
+  if (!ANEL.ativo) return;
+  const p = Math.min(1.1, (performance.now() - ANEL.t0) / ANEL.dur);
+  const x = 186, y = 60, alvo = 9, r = alvo + (1 - p / 0.8) * 34;
+  g.save();
+  g.lineWidth = 1.5; g.strokeStyle = "rgba(20,14,6,.7)"; g.beginPath(); g.arc(x, y, alvo, 0, 7); g.stroke();
+  g.lineWidth = 1; g.strokeStyle = "#fff8d8"; g.beginPath(); g.arc(x, y, alvo, 0, 7); g.stroke();
+  if (!ANEL.res && r > 1) {
+    const perto = Math.abs(p - 0.8) < 0.1;
+    g.lineWidth = 2; g.strokeStyle = perto ? "#ffe98a" : "rgba(255,216,74,.85)"; g.beginPath(); g.arc(x, y, Math.max(1, r), 0, 7); g.stroke();
+  }
+  if (ANEL.res) {
+    const q = (performance.now() - ANEL.tRes) / 380;
+    g.font = `${9 + q * 2}px 'Pixelify Sans', sans-serif`; g.textAlign = "center"; g.lineWidth = 2; g.strokeStyle = "rgba(20,14,6,.85)";
+    g.strokeText(ANEL.res, x, y - 16 - q * 4); g.fillStyle = ANEL.res === "Perfeito!" ? "#ffe98a" : "#ffffff"; g.fillText(ANEL.res, x, y - 16 - q * 4);
+  }
+  g.restore();
+}
+const novoEstadoOrig = novoEstadoBatalha;
+novoEstadoBatalha = function () {
+  const B = novoEstadoOrig.apply(this, arguments), b = bonusCoragem();
+  if (b && typeof B.max === "number") { B.max += b; B.coragem = Math.min(B.max, (B.coragem || 0) + b); }
+  return B;
+};
+function fundoDaBatalha() {
+  const B = E.B, BN = BATALHAS_NOVAS[B.id];
+  return ARTE[BN ? BN.fundo : B.id === "melka" ? "fundo_melka" : "fundo_kanko"];
+}
+function molduraLateral() {
+  if (!OFFX) return;
+  const img = fundoDaBatalha(); if (!img) return;
+  const wT = tela.width, hT = tela.height;
+  setTransformBase(1, 0, 0, 1, 0, 0);
+  g.save();
+  g.imageSmoothingEnabled = true;
+  // continua o cenário dos dois lados, espelhado, e escurece para fora
+  const fx = img.width / 960, faixa = Math.min(OFFX, 480);
+  g.save(); g.translate(OFFX, 0); g.scale(-1, 1); g.drawImage(img, 0, 0, faixa * fx, img.height, 0, 0, faixa, hT); g.restore();
+  g.save(); g.translate(OFFX + 960, 0); g.scale(-1, 1); g.drawImage(img, img.width - faixa * fx, 0, faixa * fx, img.height, -faixa, 0, faixa, hT); g.restore();
+  for (const [x0, x1] of [[OFFX, 0], [OFFX + 960, wT]]) {
+    const gr = g.createLinearGradient(x0, 0, x1, 0);
+    gr.addColorStop(0, "rgba(8,16,8,.45)"); gr.addColorStop(1, "rgba(8,16,8,.9)");
+    g.fillStyle = gr; g.fillRect(Math.min(x0, x1), 0, Math.abs(x1 - x0), hT);
+  }
+  // filete dourado com folhinhas
+  g.fillStyle = "#c9a23a"; g.fillRect(OFFX - 5, 0, 3, hT); g.fillRect(OFFX + 962, 0, 3, hT);
+  for (let y = 20; y < hT; y += 46) for (const x of [OFFX - 4, OFFX + 963]) {
+    g.fillStyle = "#4f8a2e"; g.beginPath(); g.ellipse(x - 7, y, 8, 4, -0.5, 0, 7); g.fill(); g.beginPath(); g.ellipse(x + 7, y + 12, 8, 4, 0.5, 0, 7); g.fill();
+    g.fillStyle = "#7fbf4a"; g.beginPath(); g.ellipse(x - 7, y - 1, 5, 2, -0.5, 0, 7); g.fill();
+  }
+  g.restore();
+  g.imageSmoothingEnabled = false;
+  g.setTransform(ESC, 0, 0, ESC, 0, 0);
+}
+const batalhaOrig = desenharBatalha;
+desenharBatalha = function (t) {
+  vigiarCoragem();
+  const agora = performance.now();
+  const tr = agora < tremorB ? (tremorB - agora) / 300 : 0;
+  g.save();
+  if (tr > 0) g.translate((Math.random() - .5) * 3 * tr, (Math.random() - .5) * 2 * tr);
+  batalhaOrig.apply(this, arguments);
+  g.restore();
+  try {
+    for (let i = BP.length - 1; i >= 0; i--) {
+      const p = BP[i];
+      if (--p.vida <= 0 || p.y > 170) { BP.splice(i, 1); continue; }
+      p.x += p.vx; p.y += p.vy; if (p.grav) p.vy += p.grav;
+      if (p.conf) { p.x += Math.sin(agora / 200 + p.gira) * 0.3; const w = Math.abs(Math.cos(agora / 120 + p.gira)) * p.tam + 0.4; g.fillStyle = p.cor; g.fillRect(p.x, p.y, w, p.tam * 0.8); }
+      else { g.globalAlpha = Math.min(1, p.vida / 12); g.fillStyle = p.cor; g.fillRect(p.x, p.y, p.tam, p.tam); g.globalAlpha = 1; }
+    }
+    desenharAnel(t);
+    desenharTextosFlut(BFLUT, 0, 0);
+    molduraLateral();
+  } catch (e) { console.error(e); }
+};
+
+// ---------------- CHAMPULINHO ANDANDO NO MAPA ----------------
+// Antes ele trocava entre dois desenhos em que a marreta muda de mão, o que parecia estranho.
+// Agora usa um desenho só e mexe as pernas (recortadas da própria arte, como nas fases de aventura).
+function pintarChampMapa(s, x, y, t, andando) {
+  if (typeof partesP !== "function" || typeof PERNAS_P === "undefined") return false;
+  if (!PERNAS_P.champulinho && PERNAS_P.ch0) PERNAS_P.champulinho = PERNAS_P.ch0;
+  const pt = partesP("champulinho"), img = ARTE.champulinho;
+  if (!pt || !img) return false;
+  const W = pt.W, H = pt.H;
+  let pL = [0, 0], pR = [0, 0], bob = 0;
+  if (andando) {
+    const ph = t / 62, s1 = Math.sin(ph), c1 = Math.cos(ph);
+    pL = [c1 * 3, -Math.max(0, s1) * 4];
+    pR = [-c1 * 3, -Math.max(0, -s1) * 4];
+    bob = -Math.abs(s1) * 0.5;
+  } else {
+    bob = -0.25 * (Math.sin(t / 430 + 2) + 1) / 2; // respira de leve parado
+  }
+  g.save();
+  g.translate(x, Math.round((y + bob) * ESC) / ESC);
+  g.scale((s.esq ? -1 : 1) / ESC, 1 / ESC);
+  g.translate(-Math.round(W / 2), -H);
+  g.drawImage(pt.pe[0], Math.round(pL[0]), Math.round(pL[1]));
+  g.drawImage(pt.pe[1], Math.round(pR[0]), Math.round(pR[1]));
+  g.drawImage(pt.corpo, 0, 0);
+  g.restore();
+  return true;
+}
 </script></body></html>
