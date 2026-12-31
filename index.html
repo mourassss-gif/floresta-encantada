@@ -543,6 +543,23 @@ button.album-cena:active { transform: scale(.96); }
 #veu { background: #06100a; opacity: 0; transition: opacity .38s ease-in-out; }
 #veu.escuro { opacity: 1; }
 #veu::before { content: none; display: none; }
+
+/* ---------- plasticidade: caixas entram com mola, opções respondem ao foco ---------- */
+@keyframes mola-baixo { 0% { opacity: 0; transform: translateY(18%) scale(.94); } 60% { opacity: 1; transform: translateY(-2%) scale(1.015); } 100% { transform: none; } }
+@keyframes mola-centro { 0% { opacity: 0; transform: scale(.86); } 60% { opacity: 1; transform: scale(1.03); } 100% { transform: none; } }
+#dialogo:not([hidden]) { animation: mola-baixo .32s cubic-bezier(.3, 1.4, .6, 1) both; transform-origin: 50% 100%; }
+#escolhas:not([hidden]) { animation: mola-centro .3s cubic-bezier(.3, 1.4, .6, 1) both; }
+#painel:not([hidden]) { animation: mola-centro .34s cubic-bezier(.3, 1.4, .6, 1) both; }
+.opcao { transition: transform .14s cubic-bezier(.3, 1.6, .6, 1), background-color .14s, border-color .14s; }
+.opcao.foco { transform: translateX(.25em) scale(1.02); }
+.opcao:active { transform: scale(.96); }
+#dialogo .retrato { animation: retrato-pop .3s cubic-bezier(.3, 1.6, .6, 1) both; }
+@keyframes retrato-pop { from { transform: scale(.7) rotate(-6deg); } to { transform: none; } }
+.ctrl { transition: transform .1s cubic-bezier(.3, 1.6, .6, 1), background-color .1s, box-shadow .1s; }
+@media (prefers-reduced-motion: reduce) {
+  #dialogo:not([hidden]), #escolhas:not([hidden]), #painel:not([hidden]), #dialogo .retrato { animation: none; }
+  .opcao, .opcao.foco { transition: none; transform: none; }
+}
 </style></head><body>
 <main id="app">
   <div id="tela">
@@ -1525,7 +1542,8 @@ const SOLIDOS = new Set(["T", "F", "B", "~", "X", "J", "C", "Y", "H"]);
 const Som = (() => {
   let ctx = null, mestre = null, busMus = null, busFx = null, envio = null, eco = null;
   let ligado = true, musicaAtual = null, relogio = null, tocando = null;
-  const IMPACTO = true; // (2026-12-31) camadas extras: sub-grave, lead dobrado, metais, prato e viradas
+  const IMPACTO = true; // (2026-12-31) camadas extras: sub-grave e viradas (metais, lead dobrado e prato tirados: o Valmir achou irritante)
+  const SUAVE = true; // (2026-12-31) melodia mais macia (filtro), bateria mais baixa e respiro: a melodia descansa na metade de cada repetição ímpar
 
   // ---------- notas e acordes ----------
   const NOTAS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -1819,7 +1837,8 @@ const Som = (() => {
       // volumes escolhidos em Opções (música e efeitos separados)
       volMusNo = ctx.createGain(); volMusNo.gain.value = volMus; volMusNo.connect(mestre);
       volFxNo = ctx.createGain(); volFxNo.gain.value = volFx; volFxNo.connect(mestre);
-      busMus = ctx.createGain(); busMus.gain.value = 1; busMus.connect(volMusNo);
+      busMus = ctx.createGain(); busMus.gain.value = 1;
+      { const pb = ctx.createBiquadFilter(); pb.type = "lowpass"; pb.frequency.value = 5200; pb.Q.value = 0.5; busMus.connect(pb); pb.connect(volMusNo); } // tira o chiado agudo da música
       busFx = ctx.createGain(); busFx.gain.value = 1; busFx.connect(volFxNo);
       // reverberação (impulso gerado) e eco
       const rev = ctx.createConvolver(); rev.buffer = impulso(2.2, 2.6);
@@ -1909,7 +1928,7 @@ const Som = (() => {
       o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
       g.gain.setValueAtTime(vol * 0.9, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
       o.connect(g); g.connect(destino); o.start(t); o.stop(t + 0.25);
-      if (IMPACTO) { const c = ctx.createOscillator(), cg = ctx.createGain(); c.type = "square"; c.frequency.value = 1800; cg.gain.setValueAtTime(vol * 0.08, t); cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.012); c.connect(cg); cg.connect(destino); c.start(t); c.stop(t + 0.02); }
+      if (IMPACTO && !SUAVE) { const c = ctx.createOscillator(), cg = ctx.createGain(); c.type = "square"; c.frequency.value = 1800; cg.gain.setValueAtTime(vol * 0.08, t); cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.012); c.connect(cg); cg.connect(destino); c.start(t); c.stop(t + 0.02); }
       return;
     }
     if (tipo === "t") { // triângulo do baião
@@ -2000,17 +2019,22 @@ const Som = (() => {
           tons.forEach((iv) => {
             const mi = 55 + ((e.ac.raiz + iv + 5) % 12);
             const f = hz(mi);
-            [-7, 7].forEach((dt) => voz(st.bus, f, t, e.dur * dp, { onda: "sawtooth", vol: m.pad.vol * 1.25, filtro: 1500, ataque: 0.2, sus: 0.85, solta: 0.3, detune: dt, rev: 0.65 }));
+            [-7, 7].forEach((dt) => voz(st.bus, f, t, e.dur * dp, { onda: "sawtooth", vol: m.pad.vol * 1.25, filtro: SUAVE ? 1100 : 1500, ataque: 0.2, sus: 0.85, solta: 0.3, detune: dt, rev: 0.65 }));
           });
         }
         // (2026-12-31) trilha mais encorpada: acorde curto de metais nas trocas de acorde
-        if (m.bat && IMPACTO) e.ac.tons.slice(0, 3).forEach((iv) => voz(st.bus, hz(60 + ((e.ac.raiz + iv) % 12)), t, dp * 1.2, { onda: "sawtooth", vol: 0.022, filtro: 2200, curto: true, rev: 0.5 }));
+        if (m.bat && IMPACTO && !SUAVE) e.ac.tons.slice(0, 3).forEach((iv) => voz(st.bus, hz(60 + ((e.ac.raiz + iv) % 12)), t, dp * 1.2, { onda: "sawtooth", vol: 0.022, filtro: 2200, curto: true, rev: 0.5 }));
       } else {
         const L = m.lead, dur = e.dur * dp * 0.92;
-        voz(st.bus, hz(e.mi), t, dur, { onda: L.onda, vol: L.vol, vib: L.vib, filtro: L.filtro, caixinha: L.caixinha, rev: 0.45, eco: 0.5 });
-        if (IMPACTO) voz(st.bus, hz(e.mi), t, dur, { onda: "sawtooth", vol: L.vol * 0.28, vib: L.vib, filtro: 1800, detune: 9, caixinha: L.caixinha, rev: 0.5 });
+        const volta = Math.floor(st.passo / total), descansa = SUAVE && volta % 2 === 1 && pos < total / 2 && total >= P * 8;
+        const aspero = L.onda === "square" || L.onda === "sawtooth";
+        const filtroL = SUAVE && aspero ? Math.min(L.filtro || 4000, 1500) : L.filtro;
+        const volL = (SUAVE ? (aspero ? 0.72 : 0.85) : 1) * L.vol * (descansa ? 0 : 1);
+        if (volL > 0) voz(st.bus, hz(e.mi), t, dur, { onda: L.onda, vol: volL, vib: L.vib, filtro: filtroL, caixinha: L.caixinha, rev: 0.45, eco: 0.5 });
+        if (descansa) continue;
+        if (IMPACTO && !SUAVE) voz(st.bus, hz(e.mi), t, dur, { onda: "sawtooth", vol: L.vol * 0.28, vib: L.vib, filtro: 1800, detune: 9, caixinha: L.caixinha, rev: 0.5 });
         const D = m.dobra;
-        if (D) voz(st.bus, hz(e.mi + (D.oit || 0)), t + (D.atraso || 0) * dp, dur, { onda: D.onda, vol: D.vol, filtro: D.filtro, rev: 0.4, caixinha: L.caixinha });
+        if (D) voz(st.bus, hz(e.mi + (D.oit || 0)), t + (D.atraso || 0) * dp, dur, { onda: D.onda, vol: D.vol * (SUAVE ? 0.8 : 1), filtro: SUAVE && D.onda !== "sine" && D.onda !== "triangle" ? Math.min(D.filtro || 4000, 1200) : D.filtro, rev: 0.4, caixinha: L.caixinha });
       }
     }
     const ac = st.acorde, raizBaixo = 36 + ac.raiz + (ac.raiz > 7 ? -12 : 0);
@@ -2024,18 +2048,18 @@ const Som = (() => {
       if (k >= 0) {
         const grau = m.arp.ordem[k % m.arp.ordem.length], tons = ac.tons;
         const mi = 60 + ac.raiz + tons[grau % tons.length] + (grau >= tons.length ? 12 : 0) + (m.arp.oit || 0) - (ac.raiz > 6 ? 12 : 0);
-        voz(st.bus, hz(mi), t, dp * 1.5, { onda: m.arp.onda || "square", vol: m.arp.vol, curto: m.arp.curto, filtro: m.arp.filtro || 3000, rev: 0.5, sus: 0.3, solta: 0.05 });
+        voz(st.bus, hz(mi), t, dp * 1.5, { onda: m.arp.onda || "square", vol: m.arp.vol * (SUAVE ? 0.8 : 1), curto: m.arp.curto, filtro: SUAVE ? Math.min(m.arp.filtro || 3000, 1800) : (m.arp.filtro || 3000), rev: 0.5, sus: 0.3, solta: 0.05 });
       }
     }
     if (m.bat) for (const tipo of ["k", "s", "h", "t"]) {
       const pad = m.bat[tipo];
-      if (pad && pad[noBarra] === "x") batida(st.bus, tipo, t, m.bat.vol * (IMPACTO && tipo !== "h" ? 1.3 : 1));
+      if (pad && pad[noBarra] === "x") batida(st.bus, tipo, t, m.bat.vol * (SUAVE ? (tipo === "h" || tipo === "t" ? 0.55 : 0.85) : IMPACTO && tipo !== "h" ? 1.3 : 1));
     }
     // prato no começo de cada seção e virada de tambores no último compasso dela
     if (m.bat && IMPACTO) {
       const barra = Math.floor(pos / P), secao = 8;
-      if (noBarra === 0 && barra % secao === 0) batida(st.bus, "c", t, m.bat.vol);
-      if (barra % secao === secao - 1 && noBarra >= 12 && noBarra % 2 === 0) batida(st.bus, "m", t + 0, m.bat.vol * (0.7 + (noBarra - 12) * 0.08), noBarra);
+      if (!SUAVE && noBarra === 0 && barra % secao === 0) batida(st.bus, "c", t, m.bat.vol);
+      if (barra % secao === secao - 1 && noBarra >= 12 && noBarra % 2 === 0) batida(st.bus, "m", t + 0, m.bat.vol * (SUAVE ? 0.6 : 1) * (0.7 + (noBarra - 12) * 0.08), noBarra);
     }
   }
 
@@ -2846,7 +2870,10 @@ function dizer(nome, texto) {
     ui.nome.style.color = CORES_NOMES[nome] || "var(--texto)";
     const r = retrato(nome);
     ui.retrato.hidden = !r; ui.dialogo.classList.toggle("com-retrato", !!r);
-    if (r) { ui.retrato.src = r.src; ui.retrato.classList.toggle("pixel", r.pixel); }
+    if (r) {
+      if (ui.retrato.getAttribute("src") !== r.src) { ui.retrato.style.animation = "none"; void ui.retrato.offsetWidth; ui.retrato.style.animation = ""; }
+      ui.retrato.src = r.src; ui.retrato.classList.toggle("pixel", r.pixel);
+    }
     ui.texto.textContent = "";
     ui.seta.hidden = true;
     let i = 0, completo = false;
@@ -3085,7 +3112,7 @@ function tentarAndar(dir) {
   j.dir = dir;
   const [dx, dy] = DIRS[dir];
   const nx = j.x + dx, ny = j.y + dy;
-  if (!livre(nx, ny)) return;
+  if (!livre(nx, ny)) { if (!j.bateu || performance.now() - j.bateu.t > 380) j.bateu = { t: performance.now(), dx, dy }; return; }
   if (!E.jog.oculto) {
     const wj = larg(spriteJogador()), outros = pessoasNoMapa().filter((p) => !(p.o && objetoEm(nx, ny) === p.o));
     const c = choca(nx + 0.5, ny + 1, wj, outros);
@@ -3238,11 +3265,19 @@ function desenharObjeto(o, ox, oy, t) {
 }
 
 // Personagens "vivos": respiram parados (estica 2–3% para cima) e sobem um pouquinho no meio do passo.
-function pintarVivo(img, x, y, t, passo, fase) {
+// esbarrão: ao tentar andar contra uma parede ele dá um toquinho para a frente e volta
+function empurrao(j, t, eixo) {
+  const b = j.bateu; if (!b) return 0;
+  const p = (t - b.t) / 200; if (p < 0 || p > 1) return 0;
+  return (eixo ? b.dy : b.dx) * Math.sin(p * Math.PI) * 1.25;
+}
+function pintarVivo(img, x, y, t, passo, fase, parou = -1) {
   if (!img) return;
   const w = img.width / ESC, h = img.height / ESC;
   if (passo >= 0) { pintarPe(img, x, y - (passo < 0.55 ? 0.25 : 0)); return; }
-  const k = 1 + 0.028 * (Math.sin(t / 430 + fase) + 1) / 2;
+  let k = 1 + 0.028 * (Math.sin(t / 430 + fase) + 1) / 2;
+  // ao parar: achata e volta com um balanço de mola
+  if (parou >= 0 && parou < 420) k -= 0.075 * Math.exp(-parou / 110) * Math.cos(parou / 48);
   const hh = Math.round(h * k * ESC) / ESC, ww = w * (1 - (k - 1) * 0.35);
   g.drawImage(img, Math.round((x - ww / 2) * ESC) / ESC, Math.round((y - hh) * ESC) / ESC, ww, hh);
 }
@@ -3310,6 +3345,21 @@ function desenharMapa(t) {
   if (E.camAlvo) { cx = E.camAlvo.x * 16 - VW / 2; cy = E.camAlvo.y * 16 - VH / 2; }
   cx = mw <= VW ? (mw - VW) / 2 : Math.max(0, Math.min(mw - VW, cx));
   cy = mh <= VH ? (mh - VH) / 2 : Math.max(0, Math.min(mh - VH, cy));
+  // câmera com mola: segue o Godofredo com um pequeno atraso e olha um pouco à frente de onde ele anda
+  {
+    const cs = E.camSuave, agora = performance.now();
+    const olha = j.movendo && !E.camAlvo ? 10 : 0, d = DIRS[j.dir] || [0, 0];
+    let ax = cx + d[0] * olha, ay = cy + d[1] * olha * 0.7;
+    ax = mw <= VW ? (mw - VW) / 2 : Math.max(0, Math.min(mw - VW, ax));
+    ay = mh <= VH ? (mh - VH) / 2 : Math.max(0, Math.min(mh - VH, ay));
+    if (!cs || cs.mapa !== m || Math.hypot(cs.x - ax, cs.y - ay) > 90 || agora - cs.t > 300 || (typeof OPCOES !== "undefined" && OPCOES.semMovimento)) E.camSuave = { x: ax, y: ay, t: agora, mapa: m };
+    else {
+      const k = 1 - Math.pow(0.0025, Math.min(0.05, (agora - cs.t) / 1000)); // ~ 10% por quadro a 60 fps
+      cs.x += (ax - cs.x) * k; cs.y += (ay - cs.y) * k; cs.t = agora;
+      if (Math.abs(ax - cs.x) < 0.1) cs.x = ax; if (Math.abs(ay - cs.y) < 0.1) cs.y = ay;
+    }
+    cx = E.camSuave.x; cy = E.camSuave.y;
+  }
   if (performance.now() < E.tremorAte) { cx += (Math.random() - .5) * 4; cy += (Math.random() - .5) * 4; }
   cx = R(cx); cy = R(cy);
   E.cam = { x: cx, y: cy };
@@ -3364,7 +3414,8 @@ function desenharMapa(t) {
       pintarPe(img, R(sx + 8 - cx), R(sy + 16 - cy - (voa ? 4 + Math.sin(t / 250 + i) * 1.5 : 0))); g.globalAlpha = 1;
     } });
   });
-  if (!j.oculto) lista.push({ y: jy / TILE, d: () => pintarVivo(spriteJogador(), R(jx + 8 - cx), R(jy + 16 - cy), t, j.movendo && prog < 1 ? prog : -1, 0) });
+  if (j.movendo) j.paradoEm = 0; else if (!j.paradoEm) j.paradoEm = t;
+  if (!j.oculto) lista.push({ y: jy / TILE, d: () => pintarVivo(spriteJogador(), R(jx + 8 - cx + empurrao(j, t, 0)), R(jy + 16 - cy + empurrao(j, t, 1)), t, j.movendo && prog < 1 ? prog : -1, 0, j.paradoEm ? t - j.paradoEm : -1) });
   lista.sort((a, b) => a.y - b.y).forEach((o) => o.d());
   desenharExtras(t, cx, cy, jx, jy);
 
@@ -3619,7 +3670,10 @@ async function iniciarBatalha(id) {
       B.perfeito = false;
       if (!acao.golpe.livre && typeof tempoCerto === "function") await tempoCerto(B);
       E.B.atacante = acao.quem; E.B.tAtaque = performance.now();
-      await acao.golpe.usar(B, msg);
+      // golpe final: quando a força do vilão acaba, entra o "quadro de clímax" (estilo mangá) antes da próxima fala
+      const msgClimax = async (...a) => { if (!B.climaxFeito && venceu(B) && typeof climaxManga === "function") { B.climaxFeito = true; await climaxManga(B, acao.quem, acao.golpe.nome); } return msg(...a); };
+      await acao.golpe.usar(B, msgClimax);
+      if (!B.climaxFeito && venceu(B) && typeof climaxManga === "function") { B.climaxFeito = true; await climaxManga(B, acao.quem, acao.golpe.nome); }
       if (B.perfeito && typeof bonusPerfeito === "function" && !venceu(B)) await bonusPerfeito(B, msg);
       if (acao.golpe.livre && !venceu(B)) continue;
     }
@@ -3683,6 +3737,7 @@ function desenharBatalha(t) {
     for (let i = 0; i < 3; i++) { g.fillStyle = i < B.nos ? "#f4e2b8" : "rgba(0,0,0,0)"; g.fillRect(nx - 16 + i * 14, ny + 35, 3, 3); }
   }
   pintar(img, R(ix), R(iy));
+  B.imgAtual = img;
   if (B.id === "kanko") pintarPe(ARTE.pose_papagaio_e, R(218), R(46 + Math.sin(t / 200) * 3));
   const ecx = ix + w / 2, ecy = iy + h / 2;
   if (B.id === "melka" && B.fumaca) {
@@ -9282,14 +9337,179 @@ function pintarChampMapa(s, x, y, t, andando) {
   } else {
     bob = -0.25 * (Math.sin(t / 430 + 2) + 1) / 2; // respira de leve parado
   }
+  // ao parar, achata e volta com mola (como o Godofredo)
+  const par = E.jog.paradoEm ? t - E.jog.paradoEm - 60 : -1;
+  const sq = par >= 0 && par < 420 ? 0.08 * Math.exp(-par / 110) * Math.cos(par / 48) : 0;
   g.save();
   g.translate(x, Math.round((y + bob) * ESC) / ESC);
-  g.scale((s.esq ? -1 : 1) / ESC, 1 / ESC);
+  g.scale((s.esq ? -1 : 1) * (1 + sq * 0.5) / ESC, (1 - sq) / ESC);
   g.translate(-Math.round(W / 2), -H);
   g.drawImage(pt.pe[0], Math.round(pL[0]), Math.round(pL[1]));
   g.drawImage(pt.pe[1], Math.round(pR[0]), Math.round(pR[1]));
   g.drawImage(pt.corpo, 0, 0);
   g.restore();
   return true;
+}
+
+// ---------------- QUADROS DE CLÍMAX (estilo mangá) ----------------
+// Pedido do Valmir: no golpe final das batalhas aparecem quadros como em mangá/anime.
+// Tela escura com linhas de velocidade, o herói num quadro inclinado, o vilão assustado
+// noutro, o nome do golpe e uma onomatopeia enorme, e um quadro de impacto no fim.
+let CLIMAX = null;
+const SOM_CLIMAX = { godofredo: "VUUSH!", fadinha: "PLIIM!", zangao: "BZZZT!", champulinho: "PÓÓW!", kikika: "SHIIIN!" };
+const COR_CLIMAX = { godofredo: ["#2f7fd8", "#bfe3ff"], fadinha: ["#3fae3a", "#d6ffb8"], zangao: ["#e0a800", "#fff1a8"], champulinho: ["#d23a2a", "#ffd2c4"] };
+function arteHeroiClimax(B, k) {
+  if (k === "godofredo" && B.super) return ARTE.sg_feliz || ARTE[B.poseSuper || "sgb_parado"] || ARTE.retrato_godofredo;
+  return ARTE["retrato_" + k] || ARTE[(ARTE_TIME[k] || k) + "_g"] || ARTE[ARTE_TIME[k] || k] || ARTE[k + "_g"] || ARTE[k];
+}
+function climaxManga(B, quem, golpe) {
+  const curto = typeof OPCOES !== "undefined" && OPCOES.semMovimento;
+  const dur = curto ? 1100 : 2100;
+  CLIMAX = { t0: performance.now(), dur, quem, golpe: (golpe || "").toUpperCase(), heroi: arteHeroiClimax(B, quem), vilao: B.imgAtual, sons: {} };
+  esconderUIClimax(true);
+  return new Promise((ok) => setTimeout(() => { CLIMAX = null; esconderUIClimax(false); ok(); }, dur));
+}
+function esconderUIClimax(sim) {
+  for (const id of ["#batalha-log", "#batalha-menu", "#hud-inimigo", "#hud-time"]) { const el = $(id); if (el) el.style.visibility = sim ? "hidden" : ""; }
+}
+function somClimax(c, nome, ms, efeito) {
+  if (c.sons[nome] || performance.now() - c.t0 < ms) return;
+  c.sons[nome] = true;
+  try { Som.efeito(efeito); } catch (e) {}
+}
+function desenharClimax() {
+  const c = CLIMAX; if (!c) return;
+  const t = performance.now() - c.t0, W = tela.width, H = tela.height, u = H / 160; // u = 1 pixel lógico
+  const esc = c.dur / 2100; // versão curta acelera tudo
+  const T = t / esc;
+  somClimax(c, "a", 0, "transformar");
+  somClimax(c, "b", 700 * esc, "marreta");
+  somClimax(c, "c", 1500 * esc, "trovao");
+  const [cor1, cor2] = COR_CLIMAX[c.quem] || ["#7a4fd0", "#e6d6ff"];
+  setTransformBase(1, 0, 0, 1, 0, 0);
+  g.save();
+  g.imageSmoothingEnabled = false;
+  const easeBack = (p) => { p = Math.max(0, Math.min(1, p)); const s = 1.7; return 1 + (s + 1) * Math.pow(p - 1, 3) + s * Math.pow(p - 1, 2); };
+  const saida = T > 1750 ? Math.min(1, (T - 1750) / 350) : 0;
+  // 1) clarão inicial
+  if (T < 120) { g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.restore(); g.setTransform(ESC, 0, 0, ESC, 0, 0); return; }
+  // 2) fundo escuro com linhas de velocidade (concentradas no centro, como em mangá)
+  g.globalAlpha = 1 - saida;
+  g.fillStyle = "#0b0b12"; g.fillRect(0, 0, W, H);
+  const cx = W / 2, cy = H / 2, sem = Math.floor(T / 60);
+  g.fillStyle = "rgba(255,255,255,.9)";
+  for (let i = 0; i < 70; i++) {
+    const a = hash(i, sem) * Math.PI * 2, r0 = H * (0.32 + hash(i, sem + 7) * 0.25), lw = (0.004 + hash(i, sem + 3) * 0.012);
+    g.beginPath();
+    g.moveTo(cx + Math.cos(a - lw) * W, cy + Math.sin(a - lw) * W);
+    g.lineTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+    g.lineTo(cx + Math.cos(a + lw) * W, cy + Math.sin(a + lw) * W);
+    g.fill();
+  }
+  const tremor = T > 1450 && T < 1750 ? (Math.random() - .5) * 6 * u : 0;
+  g.translate(tremor, tremor * 0.6);
+  // quadro com borda de mangá (branca grossa + contorno preto)
+  const quadro = (pts, desenhoDentro) => {
+    g.save();
+    g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
+    g.lineJoin = "miter"; g.lineWidth = 7 * u; g.strokeStyle = "#000"; g.stroke();
+    g.save(); g.clip(); desenhoDentro(); g.restore();
+    g.lineWidth = 3 * u; g.strokeStyle = "#fff"; g.stroke();
+    g.restore();
+  };
+  const linhasRetas = (x0, y0, x1, y1, corL, ang) => { // linhas de ação paralelas
+    g.save(); g.strokeStyle = corL; g.lineWidth = 1.2 * u;
+    for (let i = 0; i < 26; i++) { const o = ((hash(i, 5) * 1.4 + T / 260) % 1.4 - 0.2) * (x1 - x0); const yy = y0 + hash(i, 9) * (y1 - y0); g.globalAlpha = (1 - saida) * 0.55; g.beginPath(); g.moveTo(x0 + o, yy); g.lineTo(x0 + o + Math.cos(ang) * 60 * u, yy + Math.sin(ang) * 60 * u); g.stroke(); }
+    g.restore();
+  };
+  // 3) quadro do herói (entra pela esquerda)
+  const pA = easeBack((T - 120) / 260) - saida * 1.4;
+  const dxA = (pA - 1) * W * 0.8;
+  const A = [[W * 0.02 + dxA, H * 0.04], [W * 0.66 + dxA, H * 0.04], [W * 0.56 + dxA, H * 0.6], [W * 0.02 + dxA, H * 0.66]];
+  if (pA > -0.5) quadro(A, () => {
+    const gr = g.createLinearGradient(0, 0, W * 0.6, H * 0.6); gr.addColorStop(0, cor2); gr.addColorStop(1, cor1);
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    linhasRetas(dxA, H * 0.04, W * 0.66 + dxA, H * 0.64, "#fff", 0);
+    const im = c.heroi;
+    if (im) {
+      const zoom = 1 + Math.min(1, Math.max(0, (T - 300) / 1400)) * 0.08; // aproxima devagar
+      const hh = H * 0.74 * zoom, ww = im.width / im.height * hh;
+      g.drawImage(im, W * 0.3 + dxA - ww / 2, H * 0.36 - hh * 0.46, ww, hh);
+    }
+  });
+  // 4) quadro do vilão (entra pela direita, tremendo)
+  const pB = easeBack((T - 380) / 240) - saida * 1.4;
+  const dxB = (1 - pB) * W * 0.8;
+  const Bq = [[W * 0.62 + dxB, H * 0.5], [W * 0.98 + dxB, H * 0.44], [W * 0.98 + dxB, H * 0.96], [W * 0.54 + dxB, H * 0.96]];
+  if (pB > -0.5 && c.vilao) quadro(Bq, () => {
+    g.fillStyle = "#f2eee4"; g.fillRect(0, 0, W, H);
+    // retícula (pontinhos de mangá)
+    g.fillStyle = "rgba(0,0,0,.18)";
+    for (let y = H * 0.44; y < H; y += 5 * u) for (let x = W * 0.5 + dxB; x < W + dxB; x += 5 * u) { g.beginPath(); g.arc(x + ((y / (5 * u)) % 2) * 2.5 * u, y, 1.1 * u, 0, 7); g.fill(); }
+    linhasRetas(W * 0.5 + dxB, H * 0.44, W + dxB, H, "#222", Math.PI);
+    const im = c.vilao, hh = H * 1.05, ww = im.width / im.height * hh;
+    const sh = T > 560 ? (Math.random() - .5) * 3 * u : 0;
+    g.drawImage(im, W * 0.78 + dxB - ww / 2 + sh, H * 0.46 + sh, ww, hh); // rosto em close
+  });
+  // "!!" do vilão
+  if (T > 600 && saida < 1) {
+    g.save(); g.font = `bold ${22 * u}px 'Pixelify Sans', sans-serif`; g.textAlign = "center";
+    g.lineWidth = 5 * u; g.strokeStyle = "#000"; g.fillStyle = "#fff";
+    g.translate(W * 0.92 + dxB, H * 0.4); g.rotate(0.2);
+    g.strokeText("!!", 0, 0); g.fillText("!!", 0, 0); g.restore();
+  }
+  // 5) legenda com o nome do golpe
+  if (T > 300 && c.golpe) {
+    const p = easeBack((T - 300) / 220);
+    g.save(); g.globalAlpha = 1 - saida;
+    g.font = `bold ${9 * u}px 'Pixelify Sans', sans-serif`;
+    const tw = g.measureText(c.golpe).width + 12 * u;
+    g.translate(W * 0.98 - tw / 2, H * 0.12); g.scale(p, p); g.rotate(0.04);
+    g.fillStyle = "#000"; g.fillRect(-tw / 2 - 2 * u, -9 * u, tw + 4 * u, 18 * u);
+    g.fillStyle = "#fff"; g.fillRect(-tw / 2, -7 * u, tw, 14 * u);
+    g.fillStyle = "#000"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(c.golpe, 0, 0.5 * u);
+    g.restore();
+  }
+  // 6) onomatopeia gigante
+  if (T > 700) {
+    const p = easeBack((T - 700) / 200), txt = SOM_CLIMAX[c.quem] || "VRUUM!";
+    g.save(); g.globalAlpha = 1 - saida;
+    g.translate(W * 0.5, H * 0.62); g.rotate(-0.16); g.scale(p * (1 + saida * 0.6), p * (1 + saida * 0.6));
+    g.font = `bold ${38 * u}px 'Pixelify Sans', sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
+    g.lineJoin = "round";
+    g.lineWidth = 12 * u; g.strokeStyle = "#000"; g.strokeText(txt, 0, 0);
+    g.lineWidth = 6 * u; g.strokeStyle = "#fff"; g.strokeText(txt, 0, 0);
+    const gr = g.createLinearGradient(0, -20 * u, 0, 20 * u); gr.addColorStop(0, "#fff36b"); gr.addColorStop(1, "#ff8a1f");
+    g.fillStyle = gr; g.fillText(txt, 0, 0);
+    g.restore();
+  }
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  setTransformBase(1, 0, 0, 1, 0, 0);
+  // 7) quadro de impacto: pisca branco e preto (negativo) e some
+  if (T > 1500 && T < 1640) {
+    const f = Math.floor((T - 1500) / 45) % 2;
+    g.globalAlpha = 1;
+    g.fillStyle = f ? "#000" : "#fff"; g.fillRect(0, 0, W, H);
+    if (c.vilao) { // silhueta do vilão no negativo
+      const im = c.vilao, hh = H * 0.8, ww = im.width / im.height * hh;
+      const cv = silhuetaClimax(im, f ? "#fff" : "#000");
+      g.drawImage(cv, W / 2 - ww / 2, H * 0.12, ww, hh);
+    }
+  }
+  g.restore();
+  g.imageSmoothingEnabled = false;
+  g.setTransform(ESC, 0, 0, ESC, 0, 0);
+}
+const cacheSilhueta = new Map();
+function silhuetaClimax(im, cor) {
+  const ch = cor + (im.src || im.width + "x" + im.height);
+  let m = cacheSilhueta.get(im); if (m && m[cor]) return m[cor];
+  const cv = document.createElement("canvas"); cv.width = im.width; cv.height = im.height;
+  const x = cv.getContext("2d"); x.drawImage(im, 0, 0); x.globalCompositeOperation = "source-in"; x.fillStyle = cor; x.fillRect(0, 0, cv.width, cv.height);
+  if (!m) { m = {}; cacheSilhueta.set(im, m); } m[cor] = cv; return cv;
+}
+{
+  const batalhaAntes = desenharBatalha;
+  desenharBatalha = function (t) { batalhaAntes.apply(this, arguments); try { desenharClimax(); } catch (e) { console.error(e); } };
 }
 </script></body></html>
