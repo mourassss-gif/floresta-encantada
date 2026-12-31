@@ -566,6 +566,9 @@ button.album-cena:active { transform: scale(.96); }
 
 /* 31/12: Pixelify desenha "fi" como uma letra só */
 * { font-variant-ligatures: none; font-feature-settings: "liga" 0, "clig" 0; }
+
+/* (31/12) Gráficos HD: imagem suave, cores mais vivas */
+body.hd #jogo { image-rendering: auto; filter: saturate(1.22) contrast(1.09); }
 </style></head><body>
 <main id="app">
   <div id="tela">
@@ -2879,7 +2882,35 @@ const velPasso = () => (E.voando ? 125 : VEL_PASSO_BASE) * (E.jog && E.jog.diag 
 const $ = (s) => document.querySelector(s);
 const tela = $("#jogo");
 const g = tela.getContext("2d");
-const setTransformBase = g.setTransform.bind(g);
+// (31/12) Gráficos HD: a tela de verdade tem HD vezes mais pontos, mas todo o código continua
+// enxergando 960×640 (largura/altura e setTransform são convertidos aqui). Com HD os desenhos
+// são ampliados suaves, sem quadradinhos; js/vida.js põe luz, brilho e bordas por cima.
+let HD = 1;
+{
+  const pw = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "width");
+  const ph = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "height");
+  Object.defineProperty(tela, "width", { get() { return Math.round(pw.get.call(this) / HD); }, set(v) { pw.set.call(this, Math.round(v * HD)); } });
+  Object.defineProperty(tela, "height", { get() { return Math.round(ph.get.call(this) / HD); }, set(v) { ph.set.call(this, Math.round(v * HD)); } });
+  const sm = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, "imageSmoothingEnabled");
+  let travado = false; // chão e blocos ficam nítidos (suavizar abre risquinhos entre um bloco e outro)
+  Object.defineProperty(g, "imageSmoothingEnabled", { get() { return sm.get.call(this); }, set(v) { sm.set.call(this, travado ? false : HD > 1 ? true : v); if (HD > 1) this.imageSmoothingQuality = "high"; } });
+  window.blocoNitido = function (fn) {
+    return function () {
+      if (HD <= 1) return fn.apply(this, arguments);
+      const antes = sm.get.call(g); travado = true; sm.set.call(g, false);
+      try { return fn.apply(this, arguments); } finally { travado = false; sm.set.call(g, antes); }
+    };
+  };
+}
+function definirHD(ligado) {
+  const novo = ligado ? 2 : 1;
+  document.body && document.body.classList.toggle("hd", !!ligado);
+  if (novo === HD) return;
+  const w = tela.width, h = tela.height;
+  HD = novo; tela.width = w; tela.height = h;
+}
+const setTransformRaw = g.setTransform.bind(g);
+const setTransformBase = (a, b, c, d, e, f) => setTransformRaw(a * HD, b * HD, c * HD, d * HD, e * HD, f * HD);
 g.setTransform = function (a, b, c, d, e, f) { return setTransformBase(a * ZOOM, b * ZOOM, c * ZOOM, d * ZOOM, e * ZOOM + OFFX, f * ZOOM); };
 g.imageSmoothingEnabled = false;
 
@@ -8793,12 +8824,13 @@ ROTEIROS.entrar_clareira = async function (J) {
 
   // ---------------- OPÇÕES ----------------
   const CHAVE_OPCOES = "floresta-encantada-opcoes";
-  const PADRAO = { musica: 75, efeitos: 100, texto: "normal", vibracao: true, botoes: "normal" };
+  const PADRAO = { musica: 75, efeitos: 100, texto: "normal", vibracao: true, botoes: "normal", hd: true };
   window.OPCOES = Object.assign({}, PADRAO);
   try { Object.assign(OPCOES, JSON.parse(localStorage.getItem(CHAVE_OPCOES) || "{}")); } catch (_) {}
   function guardar() { try { localStorage.setItem(CHAVE_OPCOES, JSON.stringify(OPCOES)); } catch (_) {} }
   function aplicar() {
     if (Som.volumes) Som.volumes(OPCOES.musica / 100, OPCOES.efeitos / 100);
+    if (typeof definirHD === "function") definirHD(OPCOES.hd !== false);
     document.documentElement.style.setProperty("--escala-botoes", { pequeno: 0.88, normal: 1, grande: 1.18 }[OPCOES.botoes] || 1);
   }
   aplicar();
@@ -8820,6 +8852,7 @@ ROTEIROS.entrar_clareira = async function (J) {
         { rotulo: "Velocidade do texto", desc: NOME_TEXTO[OPCOES.texto] },
         { rotulo: "Vibração", desc: OPCOES.vibracao ? "ligada (Android)" : "desligada" },
         { rotulo: "Tamanho dos botões", desc: NOME_BOTOES[OPCOES.botoes] },
+        { rotulo: "Gráficos HD", desc: OPCOES.hd !== false ? "ligados (traço suave, luz e brilho)" : "desligados (estilo antigo)" },
         { rotulo: "Voltar" },
       ];
       ui.painel.hidden = false;
@@ -8832,6 +8865,7 @@ ROTEIROS.entrar_clareira = async function (J) {
       if (r === 2) OPCOES.texto = proximo(["lento", "normal", "rapido"], OPCOES.texto);
       if (r === 3) { OPCOES.vibracao = !OPCOES.vibracao; if (OPCOES.vibracao) try { navigator.vibrate && navigator.vibrate(40); } catch (_) {} }
       if (r === 4) OPCOES.botoes = proximo(["normal", "grande", "pequeno"], OPCOES.botoes);
+      if (r === 5) OPCOES.hd = OPCOES.hd === false;
       guardar(); aplicar();
       if (r === 1) Som.efeito("item");
     }
@@ -10617,4 +10651,57 @@ function torcidaFase(nome, x, y, t) {
     else { g.fillStyle = `rgba(255,255,220,${a})`; g.fillRect(R(sx), R(sy), 1.5, 1.5); } }
   g.restore();
 }
+
+// ===== (31/12) Gráficos HD: brilho forte nas luzes e poderes, luz do sol, bordas escurecidas =====
+const posHD = { cv: null, x: null, capa: {}, ema: 16, lento: 0 };
+function capaHD(W, H, fora) { // luz do sol + bordas escuras, desenhadas uma vez só por tamanho de tela
+  const k = W + "x" + H + (fora ? "f" : "");
+  if (posHD.capa[k]) return posHD.capa[k];
+  const c = document.createElement("canvas"); c.width = Math.round(W / 2); c.height = Math.round(H / 2);
+  const x = c.getContext("2d"), w = c.width, h = c.height;
+  if (fora) {
+    const gr = x.createRadialGradient(w * 0.18, -h * 0.15, 0, w * 0.18, -h * 0.15, w * 0.95);
+    gr.addColorStop(0, "rgba(255,236,180,0.20)"); gr.addColorStop(0.5, "rgba(255,225,160,0.06)"); gr.addColorStop(1, "rgba(255,220,150,0)");
+    x.fillStyle = gr; x.fillRect(0, 0, w, h);
+    x.fillStyle = "rgba(255,246,216,0.035)";
+    for (let i = 0; i < 3; i++) { const x0 = w * (0.1 + i * 0.16); x.beginPath(); x.moveTo(x0, 0); x.lineTo(x0 + w * 0.06, 0); x.lineTo(x0 + w * 0.34, h); x.lineTo(x0 + w * 0.2, h); x.fill(); }
+  }
+  const v = x.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.45, w / 2, h / 2, Math.hypot(w, h) * 0.58);
+  v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,0.32)");
+  x.fillStyle = v; x.fillRect(0, 0, w, h);
+  return (posHD.capa[k] = c);
+}
+function efeitosHD(t) {
+  if (HD <= 1 && !document.body.classList.contains("hd")) return;
+  const W = tela.width, H = tela.height;
+  if (!posHD.cv) { posHD.cv = document.createElement("canvas"); posHD.cv.width = 120; posHD.cv.height = 80; posHD.x = posHD.cv.getContext("2d"); }
+  const sx = posHD.x, sw = posHD.cv.width, sh = posHD.cv.height;
+  // brilho (bloom): imagem pequena, só as partes bem claras (magias, brilhos, sol), espalhada por cima
+  sx.globalCompositeOperation = "copy"; sx.imageSmoothingEnabled = true; sx.drawImage(tela, 0, 0, sw, sh);
+  sx.globalCompositeOperation = "multiply"; sx.drawImage(posHD.cv, 0, 0); sx.drawImage(posHD.cv, 0, 0); sx.drawImage(posHD.cv, 0, 0);
+  setTransformBase(1, 0, 0, 1, 0, 0);
+  g.save();
+  g.globalCompositeOperation = "screen"; g.globalAlpha = E.modo === "cinema" ? 0.2 : 0.42;
+  g.drawImage(posHD.cv, 0, 0, W, H);
+  g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
+  const fora = (E.modo === "mapa" && E.mapa && !E.mapa.interno) || E.modo === "plataforma" || E.modo === "titulo";
+  g.drawImage(capaHD(W, H, fora), 0, 0, W, H);
+  g.restore();
+}
+{
+  const quadroAntesHD = quadro;
+  quadro = function (t) {
+    const t0 = performance.now();
+    quadroAntesHD(t);
+    try { efeitosHD(t); } catch (_) {}
+    // aparelho lento: baixa a definição sozinho (2 → 1,5 → 1) para o jogo não travar
+    const gasto = performance.now() - t0;
+    posHD.ema = posHD.ema * 0.95 + gasto * 0.05;
+    if (HD > 1 && posHD.ema > 22) { if (++posHD.lento > 120) { posHD.lento = 0; posHD.ema = 12; const w = tela.width, h = tela.height; HD = HD > 1.5 ? 1.5 : 1; tela.width = w; tela.height = h; } }
+    else posHD.lento = 0;
+  };
+}
+
+desenharTile = blocoNitido(desenharTile);
+if (typeof desenharCelulaP === "function") desenharCelulaP = blocoNitido(desenharCelulaP);
 </script></body></html>
