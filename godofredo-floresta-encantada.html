@@ -9281,6 +9281,16 @@ desenharMapa = function (t) {
     if (j.movendo && !j.oculto && totalSementes() >= TOTAL_SEMENTES) for (let i = 0; i < 3; i++) E.particulas.push({ x: j.x * 16 + 8 + (Math.random() - .5) * 8, y: j.y * 16 + 4 + Math.random() * 10, vx: (Math.random() - .5) * 0.3, vy: -0.2 - Math.random() * 0.3, vida: 30, cor: CORES_ESTRELA[i] });
   }
   mapaOrig2.apply(this, arguments);
+  if (E.modo === "titulo" && ARTE.godofredo_g) { // (31/12) a turma na tela de título, dos lados do menu
+    const base = VH - 6, f = Math.floor(t / 160) % 2;
+    g.fillStyle = "rgba(0,0,0,0.28)";
+    for (const sx of [32, VW - 34]) { g.beginPath(); g.ellipse(sx, base, 12, 2.5, 0, 0, 7); g.fill(); }
+    pintarPe(ARTE.godofredo_g, 32, base + Math.round(Math.sin(t / 420) * 0.5));
+    pintarPe(ARTE[f ? "fadinha_g2" : "fadinha_g"], 62, base - 18 + Math.sin(t / 260) * 2);
+    g.save(); g.translate(VW - 49, 0); g.scale(-1, 1); g.translate(-(VW - 49), 0); // os dois da direita olham para a turma
+    pintarPe(ARTE[f ? "zangao_g2" : "zangao_g"], VW - 64, base - 20 + Math.sin(t / 240 + 1) * 2);
+    pintarPe(ARTE.champulinho_g, VW - 34, base + Math.round(Math.sin(t / 380 + 2) * 0.5)); g.restore();
+  }
   if (E.modo !== "mapa" && E.modo !== "titulo") return;
   try {
     const cx = E.cam.x, cy = E.cam.y;
