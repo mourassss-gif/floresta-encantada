@@ -5496,17 +5496,15 @@ const FILA8 = ["an_coelho_a", "an_esquilo_olha", "an_passaro_olha", "an_zebrinha
 // Posição de cada um na fila: anda para trás no caminho até ficar longe o bastante do da frente
 // (nas curvas a distância em linha reta encolhe, então medimos de verdade).
 function fila8(s0 = S8.s) {
+  // (31/12) cada um fica a uma distância fixa medida PELO CAMINHO atrás do da frente: nas curvas a fila dobra lisinha,
+  // sem os pulos que a busca antiga dava ao trocar de trecho
   const ims = [ARTE.champulinho, ...FILA8.map((k) => ARTE[k])], out = [];
   let s = s0;
   ims.forEach((im, k) => {
-    const w = larg(im);
-    if (k > 0) {
-      const ant = out[k - 1], min = (ant.w + w) / 32 + 0.06;
-      let p = pontoNo8(s - 0.5);
-      for (s -= 0.5; s > -3; s -= 0.05) { p = pontoNo8(s); if (Math.abs(p.y - ant.py) >= 0.8 || Math.abs(p.x - ant.px) >= min) break; }
-    }
-    const p = pontoNo8(s);
-    out.push({ s, px: p.x, py: p.y, w, im });
+    const w = larg(im) * (typeof escalaBicho === "function" ? escalaBicho(im) : 1);
+    if (k > 0) s -= (out[k - 1].w + w) / 32 + 0.18;
+    const p = pontoNo8(s), q = pontoNo8(s + 0.06);
+    out.push({ s, px: p.x, py: p.y, w, im, tx: q.x - p.x, ty: q.y - p.y });
   });
   return out;
 }
@@ -5601,7 +5599,8 @@ MAPAS.cavernas = {
       for (let k = fl.length - 1; k >= 0; k--) {
         const p = { x: fl[k].px, y: fl[k].py }, im = fl[k].im;
         const pulo = andando ? Math.abs(Math.sin(t / 140 + k)) * 2 : 0;
-        const ant = S8["ux" + k]; S8["ux" + k] = p.x; if (ant !== undefined && Math.abs(p.x - ant) > 0.001) S8["esq" + k] = p.x < ant;
+        // só vira de lado quando o caminho anda mesmo para o lado (na subida/descida mantém o lado)
+        if (Math.abs(fl[k].tx) > Math.abs(fl[k].ty) * 1.5) S8["esq" + k] = fl[k].tx < 0;
         if (k > 0) pintarBicho(FILA8[k - 1], R(p.x * 16 + 8 - cx), R(p.y * 16 + 15 - cy), t, andando, S8["esq" + k], k);
         else { // Champulinho na frente da fila: a mesma caminhada de 4 quadros do mapa (31/12)
           S8.ch = S8.ch || {}; S8.ch.esq = S8.esq0;
@@ -10318,6 +10317,22 @@ function brilhoAgua(g2, x, y, tx, ty, t, alt = 16, larg = 16) {
   g2.fillStyle = `rgba(200,235,255,${0.35 * Math.sin(f * Math.PI)})`; g2.fillRect(x + f * (larg - 5), oy, 5, 0.75);
 }
 
+// ---------- (31/12, pedido do Valmir) tamanho dos bichos: o esquilo estava maior que a zebra ----------
+const TAM_BICHO = { an_esquilo_olha: 0.66, an_esquilo_flor: 0.66, an_coelho_a: 0.78, an_coelho_olha: 0.78, an_coelho_pula: 0.78, an_coelho_susto: 0.78, an_coelho_dorme: 0.78, an_passaro_olha: 0.8, an_passaro_canta: 0.8 };
+let mapaTam = null;
+function escalaBicho(img) {
+  if (!mapaTam) { mapaTam = new Map(); for (const k in TAM_BICHO) if (ARTE[k]) mapaTam.set(ARTE[k], TAM_BICHO[k]); }
+  return mapaTam.get(img) || 1;
+}
+{
+  const peAntes = pintarPe;
+  pintarPe = function (img, x, y) {
+    const e = img ? escalaBicho(img) : 1;
+    if (e === 1) return peAntes(img, x, y);
+    const w = img.width / ESC * e, h = img.height / ESC * e;
+    g.drawImage(img, Math.round((x - w / 2) * ESC) / ESC, Math.round((y - h) * ESC) / ESC, w, h);
+  };
+}
 // ---------- (31/12, pedido do Valmir) bichos mexem os pés ao andar; pássaros voam batendo as asas ----------
 // k: nome da arte; x,y: pé (centro embaixo); andando; esq: olhando para a esquerda; fase: desencontra uns dos outros
 function pintarBicho(k, x, y, t, andando, esq, fase = 0) {
@@ -10331,13 +10346,13 @@ function pintarBicho(k, x, y, t, andando, esq, fase = 0) {
     const w = a.width / ESC * 0.85, h = a.height / ESC * 0.85;
     g.drawImage(a, R(x - w / 2), R(y - alt - h), w, h); g.restore(); return;
   }
-  const W = im.width / ESC, H = im.height / ESC;
+  const W = im.width / ESC * escalaBicho(im), H = im.height / ESC * escalaBicho(im);
   if (!andando) { sombra(W * 0.32, 0.2); pintarPe(im, x, y); g.restore(); return; }
   if (pula) { // coelho e esquilo: pulinhos, com o desenho de pulo no alto quando existe
     const ph = ((t / 300 + fase * 0.37) % 1), arco = Math.sin(ph * Math.PI), salto = ARTE[k.replace(/_(a|olha)$/, "_pula")];
     const sq = ph < 0.12 || ph > 0.9 ? 0.9 : 1.04;
     sombra(W * 0.32 * (1 - arco * 0.3), 0.2);
-    const img = arco > 0.35 && salto && salto !== im ? salto : im, w = img.width / ESC, h = img.height / ESC * sq;
+    const img = arco > 0.35 && salto && salto !== im ? salto : im, eb = escalaBicho(im), w = img.width / ESC * eb, h = img.height / ESC * sq * eb;
     g.drawImage(img, R(x - w / 2), R(y - h - arco * 4), w, h); g.restore(); return;
   }
   // quatro patas (zebra, leão...): as patas da frente e de trás se revezam, o corpo balança de leve
