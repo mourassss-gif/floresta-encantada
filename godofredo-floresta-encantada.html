@@ -7984,6 +7984,7 @@ function desenharCelulaP(ch, cx, cy, x, y, t) {
       const a = artP(P.F.meta.arte.replace(/_e$/, ""), /_e$/.test(P.F.meta.arte)) || ARTE[P.F.meta.arte];
       pePintar(ARTE[P.F.meta.arte] || a, x + 8, y + 16, P.F.meta.arte.startsWith("o2_") ? 0.6 : 1);
       centroPintar(ARTE["fx_brilho" + (Math.floor(t / 150) % 4)], x + 8, y - 4, 0.3, 0.8);
+      if (typeof torcidaFase === "function") torcidaFase(P.F.meta.arte.replace(/_e$/, ""), x + 8, y + 16, t);
       break;
     }
     default:
@@ -10429,6 +10430,108 @@ function pintarBicho(k, x, y, t, andando, esq, fase = 0) {
   const pata = (sx, sw, lev) => g.drawImage(im, sx, c0, sw, im.height - c0, X + sx / ESC + (lev ? 0.5 : 0), R(Y + c0 / ESC - lev), sw / ESC, hp0);
   pata(0, meio, f === 1 ? 1.25 : 0); pata(meio, im.width - meio, f === 3 ? 1.25 : 0);
   g.drawImage(im, 0, 0, im.width, corte, X, R(Y + bob), W, corte / ESC);
+  g.restore();
+}
+
+// ===== (31/12, pedido do Valmir) personagens secundários sempre ajudando, mesmo que figurativamente =====
+// Criado para o jogo (não está no livro): cada amigo que aparece no mapa ou acompanha o Godofredo faz
+// alguma coisa: a Fadinha brilha e manda luz, o Zangão solta notinhas de música e vento, o Champulinho
+// bate a marreta no chão vigiando, e a Família do Coração manda coraçõezinhos. De vez em quando
+// alguém manda um raio de energia que chega no Godofredo.
+const AJUDA_TIPO = { fadinha: "luz", zangao: "musica", champulinho: "guarda", titi: "coracao", nininha: "coracao", biel: "coracao", mama: "coracao", lili: "coracao", liz: "coracao", kikika: "luz", levi: "coracao", isis: "coracao", saulim: "coracao", elis: "coracao" };
+const AJUDA_COR = { fadinha: "190,255,170", zangao: "255,215,90", champulinho: "255,120,90", kikika: "170,255,200" };
+const ajudaEstado = { raios: [], chegou: 0, prox: {} };
+function corAjuda(nome) { return AJUDA_COR[nome] || (typeof CORES_FAM11 !== "undefined" && CORES_FAM11[nome]) || "255,240,180"; }
+function coracaoPix(x, y, cor, a) {
+  g.fillStyle = `rgba(${cor},${a})`;
+  const X = R(x), Y = R(y);
+  g.fillRect(X - 2, Y - 1, 1.5, 1.5); g.fillRect(X + 0.5, Y - 1, 1.5, 1.5);
+  g.fillRect(X - 2.5, Y, 4.5, 1.25); g.fillRect(X - 1.5, Y + 1, 2.5, 1); g.fillRect(X - 0.75, Y + 1.75, 1, 0.75);
+}
+function notaPix(x, y, cor, a) {
+  g.fillStyle = `rgba(${cor},${a})`; const X = R(x), Y = R(y);
+  g.fillRect(X, Y, 2, 1.5); g.fillRect(X + 1.5, Y - 4, 0.75, 5); g.fillRect(X + 1.5, Y - 4, 2, 0.75);
+}
+function ajudantesNoMapa(t) {
+  if (E.modo !== "mapa" || !E.mapa || !E.cam) return [];
+  const out = [], m = E.mapa;
+  for (const o of objetosAtivos()) {
+    const nome = (o.arte || "").replace(/_e$/, "");
+    if (!AJUDA_TIPO[nome] || /8$/.test(o.id)) continue; // no caminho das cavernas a família já lança magias
+    const p = posObj(o);
+    out.push({ id: o.id, nome, x: p.x * 16 + 8, y: p.y * 16 + 16, alto: o.flutua ? 26 : 22 });
+  }
+  const j = E.jog, prog = j.movendo ? Math.min(1, (performance.now() - j.t0) / velPasso()) : 1;
+  (E.seg || []).forEach((s, i) => {
+    const nome = s.arte; if (!AJUDA_TIPO[nome]) return;
+    out.push({ id: "seg" + i, nome, seg: true, x: (s.px + (s.x - s.px) * prog) * 16 + 8, y: (s.py + (s.y - s.py) * prog) * 16 + 16, alto: nome === "champulinho" ? 20 : 26 });
+  });
+  return out;
+}
+function desenharAjudantes(t) {
+  const lista = ajudantesNoMapa(t); if (!lista.length) { ajudaEstado.raios.length = 0; return; }
+  const cx = E.cam.x, cy = E.cam.y, j = E.jog;
+  const prog = j.movendo ? Math.min(1, (performance.now() - j.t0) / velPasso()) : 1;
+  const jx = (j.de && j.movendo ? j.de.x + (j.x - j.de.x) * prog : j.x) * 16 + 8, jy = (j.de && j.movendo ? j.de.y + (j.y - j.de.y) * prog : j.y) * 16 + 6;
+  g.save();
+  for (const a of lista) {
+    const x = a.x - cx, y = a.y - cy, cor = corAjuda(a.nome), tipo = AJUDA_TIPO[a.nome], k = (a.id.length * 7 + a.x) % 10;
+    if (x < -30 || x > VW + 30 || y < -40 || y > VH + 40) continue;
+    if (tipo === "luz") {
+      const b = (Math.sin(t / 420 + k) + 1) / 2, gr = g.createRadialGradient(x, y - a.alto / 2, 0, x, y - a.alto / 2, 15);
+      gr.addColorStop(0, `rgba(${cor},${0.3 + b * 0.2})`); gr.addColorStop(1, `rgba(${cor},0)`);
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y - a.alto / 2, 15, 0, 7); g.fill();
+      for (let i = 0; i < 6; i++) { const f = ((t / 1400 + i / 6 + k / 10) % 1), sx = x + Math.sin(i * 2.3 + t / 500) * 8, sy = y - 4 - f * (a.alto + 8);
+        g.fillStyle = `rgba(255,255,220,${Math.sin(f * Math.PI)})`; g.fillRect(R(sx), R(sy), 1.5, 1.5); }
+    } else if (tipo === "musica") {
+      for (let i = 0; i < 2; i++) { const f = ((t / 1800 + i / 2 + k / 10) % 1);
+        notaPix(x + 6 + f * 8 + Math.sin(f * 9) * 2, y - a.alto + 4 - f * 12, cor, Math.sin(f * Math.PI)); }
+      g.strokeStyle = `rgba(255,255,255,${0.35 + Math.sin(t / 300) * 0.15})`; g.lineWidth = 0.75; // redemoinho de vento
+      g.beginPath(); g.arc(x - 7, y - 4, 3 + Math.sin(t / 200) * 0.8, t / 160, t / 160 + 4); g.stroke();
+    } else if (tipo === "guarda") {
+      const ciclo = (t + k * 300) % 2600; // marretada no chão vigiando a área
+      if (ciclo < 420) { const f = ciclo / 420;
+        g.strokeStyle = `rgba(255,240,200,${1 - f})`; g.lineWidth = 1; g.beginPath(); g.ellipse(x + 7, y - 1, 3 + f * 7, 1 + f * 2.5, 0, 0, 7); g.stroke();
+        for (let i = 0; i < 3; i++) { g.fillStyle = `rgba(255,230,120,${1 - f})`; g.fillRect(R(x + 7 + (i - 1) * (3 + f * 6)), R(y - 3 - f * 6 - (i === 1 ? 2 : 0)), 1.5, 1.5); } }
+    } else {
+      for (let i = 0; i < 2; i++) { const f = ((t / 2000 + i / 2 + k / 10) % 1);
+        coracaoPix(x + Math.sin(f * 6 + i * 3) * 5, y - a.alto - f * 12, cor, Math.sin(f * Math.PI) * 0.95); }
+    }
+    // raio de energia que chega no Godofredo
+    const perto = Math.hypot(a.x - jx, a.y - jy) < 16 * 9;
+    if (perto && !E.ocupado && !j.oculto && t > (ajudaEstado.prox[a.id] || 0)) {
+      if (ajudaEstado.prox[a.id]) ajudaEstado.raios.push({ x0: a.x, y0: a.y - a.alto / 2, p: 0, cor, t0: t });
+      ajudaEstado.prox[a.id] = t + (a.seg ? 6500 : 3800) + Math.random() * 2500;
+    }
+  }
+  for (const r of ajudaEstado.raios) {
+    r.p = Math.min(1, (t - r.t0) / 650);
+    const pos = (q) => [r.x0 + (jx - r.x0) * q, r.y0 + (jy - r.y0) * q - Math.sin(q * Math.PI) * 14];
+    for (let s = 6; s >= 0; s--) { const [x, y] = pos(Math.max(0, r.p - s * 0.04));
+      g.fillStyle = `rgba(${r.cor},${0.85 - s * 0.12})`; g.beginPath(); g.arc(x - cx, y - cy, 2.2 - s * 0.25, 0, 7); g.fill(); }
+    if (r.p >= 1 && !r.feito) { r.feito = true; ajudaEstado.chegou = t; ajudaEstado.corChegou = r.cor; }
+  }
+  ajudaEstado.raios = ajudaEstado.raios.filter((r) => !r.feito);
+  const dc = t - ajudaEstado.chegou; // brilho rápido no Godofredo quando a energia chega
+  if (dc < 500) { const a = 1 - dc / 500, x = jx - cx, y = jy - cy;
+    g.strokeStyle = `rgba(${ajudaEstado.corChegou},${a})`; g.lineWidth = 1.2; g.beginPath(); g.arc(x, y + 2, 5 + (1 - a) * 10, 0, 7); g.stroke();
+    for (let i = 0; i < 5; i++) { const an = i / 5 * 6.28 + dc / 200; g.fillStyle = `rgba(255,252,220,${a})`; g.fillRect(R(x + Math.cos(an) * (6 + dc / 40)), R(y + 2 + Math.sin(an) * (6 + dc / 40)), 1.5, 1.5); } }
+  g.restore();
+}
+{
+  const antesAjuda = desenharMapa;
+  desenharMapa = function (t) { antesAjuda.apply(this, arguments); try { desenharAjudantes(t); } catch (_) {} };
+}
+// nas fases de lado, quem espera no fim torce: brilho, notinhas ou coraçõezinhos e um aceno de luz
+function torcidaFase(nome, x, y, t) {
+  const tipo = AJUDA_TIPO[nome] || "coracao", cor = corAjuda(nome);
+  g.save();
+  const b = (Math.sin(t / 380) + 1) / 2, gr = g.createRadialGradient(x, y - 12, 0, x, y - 12, 18);
+  gr.addColorStop(0, `rgba(${cor},${0.15 + b * 0.15})`); gr.addColorStop(1, `rgba(${cor},0)`);
+  g.fillStyle = gr; g.beginPath(); g.arc(x, y - 12, 18, 0, 7); g.fill();
+  for (let i = 0; i < 3; i++) { const f = ((t / 1700 + i / 3) % 1), sx = x + Math.sin(f * 6 + i * 2) * 7, sy = y - 24 - f * 16, a = Math.sin(f * Math.PI);
+    if (tipo === "musica") notaPix(sx, sy, cor, a); else if (tipo === "coracao" || tipo === "guarda") coracaoPix(sx, sy, cor, a);
+    else { g.fillStyle = `rgba(255,255,220,${a})`; g.fillRect(R(sx), R(sy), 1.5, 1.5); } }
   g.restore();
 }
 </script></body></html>
