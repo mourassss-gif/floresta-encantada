@@ -5587,6 +5587,7 @@ MAPAS.cavernas = {
       }
     }
     S8.aneis = S8.aneis.filter((a) => !a.morto && a.vida < 6000);
+    ajudaFamilia8(t, dt);
   },
   desenharChao(t, cx, cy) {
     const grita = S8.aneis.some((a) => a.vida < 500);
@@ -5611,6 +5612,7 @@ MAPAS.cavernas = {
     }
   },
   desenharSobre(t, cx, cy) {
+    desenharMagias8(t, cx, cy);
     for (const a of S8.aneis) {
       const im = ARTE["fx2_som" + Math.min(3, Math.floor(a.vida / 500))];
       if (im) g.drawImage(im, R(a.x * 16 - cx - im.width / ESC / 4), R(a.y * 16 - cy - im.height / ESC / 4), im.width / ESC / 2, im.height / ESC / 2);
@@ -6690,6 +6692,70 @@ function ajudaFamilia11(t, dt) {
   S11.magias = S11.magias.filter((m) => !m.feito);
   for (const b of S11.estouros) b.p += dt / 500;
   S11.estouros = S11.estouros.filter((b) => b.p < 1);
+}
+// (31/12, pedido do Valmir: "eles deviam estar fazendo alguma coisa") no caminho das cavernas a família
+// também ajuda: de vez em quando alguém lança uma magia que desfaz um anel de som antes de chegar na fila
+const AJUDA8 = ["titi8", "biel8", "nininha8", "mama8", "lili8"];
+function ajudaFamilia8(t, dt) {
+  S8.magias = S8.magias || []; S8.estouros = S8.estouros || [];
+  if (t > (S8.proxMagia || 0)) {
+    S8.proxMagia = t + 1100 + Math.random() * 900;
+    const objs = (E.mapa.objetos || []).filter((o) => AJUDA8.includes(o.id));
+    const quem = objs[Math.floor(Math.random() * objs.length)];
+    const livres = S8.aneis.filter((a) => !a.mirado && a.vida > 300);
+    if (quem) {
+      const cor = CORES_FAM11[quem.id.replace(/8$/, "")] || "255,240,180";
+      let alvo, escudo = false;
+      if (livres.length) { alvo = livres[Math.floor(Math.random() * livres.length)]; alvo.mirado = true; }
+      else { const fl = fila8(); const m = fl[Math.floor(Math.random() * fl.length)]; alvo = { x: m.px + 0.5, y: m.py + 0.3 }; escudo = true; }
+      quem.lancou = t;
+      S8.magias.push({ x0: quem.x + 0.5, y0: quem.y + 0.1, alvo, p: 0, cor, vel: escudo ? 1 / 900 : 1 / 550, escudo });
+      if (!escudo) Som.efeito("plim");
+    }
+  }
+  for (const m of S8.magias) {
+    m.p += dt * m.vel;
+    m.x1 = m.alvo.x; m.y1 = m.alvo.y;
+    if (m.p >= 1 && !m.feito) { m.feito = true; if (!m.escudo) m.alvo.morto = true; S8.estouros.push({ x: m.x1, y: m.y1, p: 0, cor: m.cor, escudo: m.escudo }); }
+  }
+  S8.magias = S8.magias.filter((m) => !m.feito);
+  for (const b of S8.estouros) b.p += dt / (b.escudo ? 900 : 550);
+  S8.estouros = S8.estouros.filter((b) => b.p < 1);
+}
+function desenharMagias8(t, cx, cy) {
+  g.save();
+  for (const o of E.mapa.objetos || []) if (AJUDA8.includes(o.id)) {
+    const cor = CORES_FAM11[o.id.replace(/8$/, "")] || "255,240,180";
+    const ox = o.x * 16 + 8 - cx, oy = o.y * 16 - 2 - cy, dl = t - (o.lancou || -1e9);
+    // brilhinhos em volta de cada um, como quem prepara uma magia
+    for (let i = 0; i < 3; i++) { const an = t / 600 + i * 2.1 + o.x, r = 9 + Math.sin(t / 300 + i) * 2;
+      g.fillStyle = `rgba(${cor},${0.55 + Math.sin(t / 200 + i) * 0.3})`; g.fillRect(R(ox + Math.cos(an) * r), R(oy + 6 + Math.sin(an) * r * 0.6), 1.5, 1.5); }
+    if (dl < 500) { const a = 1 - dl / 500;
+      const gr = g.createRadialGradient(ox, oy + 4, 0, ox, oy + 4, 16); gr.addColorStop(0, `rgba(${cor},${0.6 * a})`); gr.addColorStop(1, `rgba(${cor},0)`);
+      g.fillStyle = gr; g.beginPath(); g.arc(ox, oy + 4, 16, 0, 7); g.fill();
+      g.strokeStyle = `rgba(255,255,230,${a})`; g.lineWidth = 1.2; g.beginPath(); g.arc(ox, oy + 4, 6 + (1 - a) * 12, 0, 7); g.stroke(); }
+  }
+  for (const m of S8.magias || []) {
+    const pos = (q) => [m.x0 + (m.x1 - m.x0) * q, m.y0 + (m.y1 - m.y0) * q - Math.sin(q * Math.PI) * 1.4];
+    for (let k = 9; k >= 1; k--) { const [x, y] = pos(Math.max(0, m.p - k * 0.03));
+      g.fillStyle = `rgba(${m.cor},${0.7 - k * 0.07})`; g.beginPath(); g.arc(x * 16 - cx, y * 16 - cy, 3.6 - k * 0.3, 0, 7); g.fill(); }
+    const [x, y] = pos(m.p), px = x * 16 - cx, py = y * 16 - cy;
+    const gr = g.createRadialGradient(px, py, 0, px, py, 9); gr.addColorStop(0, `rgba(${m.cor},0.85)`); gr.addColorStop(1, `rgba(${m.cor},0)`);
+    g.fillStyle = gr; g.beginPath(); g.arc(px, py, 9, 0, 7); g.fill();
+    g.fillStyle = "#fffbe8"; g.beginPath(); g.arc(px, py, 2.6, 0, 7); g.fill();
+  }
+  for (const b of S8.estouros || []) {
+    const a = 1 - b.p, bx = b.x * 16 - cx, by = b.y * 16 - cy;
+    if (b.escudo) { // bolha de proteção dourada no filhote
+      g.strokeStyle = `rgba(${b.cor},${a * 0.9})`; g.lineWidth = 1.5; g.beginPath(); g.ellipse(bx, by, 11 + b.p * 3, 13 + b.p * 3, 0, 0, 7); g.stroke();
+      g.fillStyle = `rgba(${b.cor},${a * 0.18})`; g.fill();
+      for (let i = 0; i < 4; i++) { const yy = by + 8 - b.p * 22 - i * 5, xx = bx + Math.sin(i * 2 + b.p * 6) * 8; g.fillStyle = `rgba(255,250,210,${a})`; g.fillRect(R(xx), R(yy), 1.5, 1.5); }
+      continue;
+    }
+    g.strokeStyle = `rgba(${b.cor},${a})`; g.lineWidth = 2; g.beginPath(); g.arc(bx, by, 4 + b.p * 16, 0, 7); g.stroke();
+    for (let i = 0; i < 8; i++) { const an = i / 8 * Math.PI * 2 + b.p, r = 5 + b.p * 18; g.fillStyle = `rgba(255,250,210,${a})`; g.fillRect(R(bx + Math.cos(an) * r) - 1, R(by + Math.sin(an) * r) - 1, 2, 2); }
+  }
+  g.restore();
 }
 function FAMILIA_VOO11() {
   // a família voa no alto da clareira, entre os Cabeças de Buzina do fundo, sem encostar em ninguém
