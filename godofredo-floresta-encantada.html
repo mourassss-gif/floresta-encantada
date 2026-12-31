@@ -9839,7 +9839,7 @@ function tipoDoChao(tx, ty) {
     // (31/12) brilho dourado, banco e hidrante sem o fundo quadrado
     if (ARTE.chao_lajotas && ARTE.obj_chafariz && (ch === "o" || ch === "l")) {
       pecaTextura(g2, ARTE.chao_lajotas, px, py, tx, ty);
-      if (ch === "o" && celula(tx + 1, ty) !== "o") { const im = ARTE.obj_chafariz, w = im.width / 4, hh = im.height / 4; g2.drawImage(im, px + 16 - 16 - w / 2 + 0.5 * 0, py + 15 - hh, w, hh); }
+      if (ch === "o" && celula(tx + 1, ty) !== "o") chafarizVivo(g2, px, py + 15, t);
       if (ch === "l") { const im = ARTE.obj_poste, w = im.width / 4, hh = im.height / 4; g2.drawImage(im, px + 8 - w / 2, py + 15 - hh, w, hh); }
       return true;
     }
@@ -9912,5 +9912,43 @@ function tipoDoChao(tx, ty) {
     }
     return true;
   };
+}
+
+// chafariz da praça com água em movimento (pedido do Valmir, 31/12): o jato sobe e desce,
+// gotinhas caem em arco, ondinhas abrem na bacia e a água brilha. (cx, base) = centro embaixo.
+function chafarizVivo(g2, cx, base, t) {
+  const im = ARTE.obj_chafariz, w = im.width / 4, hh = im.height / 4, x0 = cx - w / 2, y0 = base - hh;
+  const corte = 21; // linhas da arte acima da tacinha (o jato parado) não são desenhadas
+  g2.drawImage(im, 0, corte, im.width, im.height - corte, x0, y0 + corte / 4, w, hh - corte / 4);
+  const jx = x0 + 16.5, topoTaca = y0 + 6.2, bx = x0 + 16.5, by = y0 + 14.5;
+  // ondinhas na bacia grande (elipses que crescem e somem)
+  for (let i = 0; i < 3; i++) {
+    const f = ((t / 1600) + i / 3) % 1;
+    g2.strokeStyle = `rgba(225,248,255,${0.75 * (1 - f)})`; g2.lineWidth = 0.6;
+    g2.beginPath(); g2.ellipse(bx, by, 4 + f * 8.5, 1.6 + f * 3.2, 0, 0, Math.PI * 2); g2.stroke();
+  }
+  // brilhos piscando na água
+  for (let i = 0; i < 5; i++) {
+    const a = Math.max(0, Math.sin(t / 300 + i * 1.7));
+    if (a < 0.5) continue;
+    const ang = i * 1.26 + 0.4, r = 7 + (i % 2) * 3;
+    g2.fillStyle = `rgba(255,255,255,${a * 0.85})`; g2.fillRect(bx + Math.cos(ang) * r, by + Math.sin(ang) * r * 0.38, 1, 0.5);
+  }
+  // jato central: altura pulsa
+  const alt = 6.5 + Math.sin(t / 260) * 1.6 + Math.sin(t / 97) * 0.4;
+  g2.fillStyle = "rgba(120,200,255,0.85)"; g2.fillRect(jx - 0.75, topoTaca - alt, 1.5, alt);
+  g2.fillStyle = "rgba(235,250,255,0.95)"; g2.fillRect(jx - 0.25, topoTaca - alt, 0.6, alt);
+  g2.beginPath(); g2.fillStyle = "rgba(200,240,255,0.9)"; g2.ellipse(jx, topoTaca - alt, 1.4, 0.9, 0, 0, Math.PI * 2); g2.fill();
+  // gotinhas caindo em arco para os dois lados
+  for (let i = 0; i < 8; i++) {
+    const f = ((t / 900) + i / 8) % 1, lado = i % 2 ? 1 : -1, dx = lado * (1.2 + (i % 4) * 0.55);
+    const x = jx + dx * f * 4.2, y = topoTaca - alt + (-3 * f + 10 * f * f) * 1.1 + f * alt * 0.3;
+    g2.fillStyle = `rgba(235,250,255,${1 - f * 0.35})`; g2.fillRect(x - 0.5, y - 0.5, 1, 1);
+  }
+  // fiozinhos escorrendo da tacinha para a bacia
+  for (let i = 0; i < 4; i++) {
+    const f = ((t / 600) + i / 4) % 1, lado = i % 2 ? 1 : -1;
+    g2.fillStyle = `rgba(170,225,255,${0.8 * (1 - f)})`; g2.fillRect(jx + lado * 4.3, topoTaca + 0.8 + f * 4, 0.6, 1);
+  }
 }
 </script></body></html>
