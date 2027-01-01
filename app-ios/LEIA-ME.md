@@ -20,3 +20,11 @@ No Xcode: alvo **App** › Signing & Capabilities › escolher o Team da conta A
 Depois Product › Archive › Distribute App › App Store Connect.
 
 Sempre que o jogo mudar: reconstruir o `index.html` do site, rodar `npm run preparar` de novo e aumentar o número da versão (Build) no Xcode.
+
+## Game Center (ranking godofredo.pontos)
+`ios/App/App/GameCenterViewController.swift` recebe `window.webkit.messageHandlers.gameCenter`
+(`{tipo:"placar", placar, valor}` e `{tipo:"mostrar"}`). Entitlement em `App.entitlements`.
+Como o archive é feito sem assinatura, o entitlement não entra sozinho: depois do archive, rode
+`codesign --force -s - --entitlements ios/App/App/App.entitlements <archive>/Products/Applications/App.app`
+e só então o `-exportArchive`. Placar criado no App Store Connect (Game Center › Pontos do Godofredo);
+ele precisa ser adicionado junto da próxima versão enviada para revisão.
