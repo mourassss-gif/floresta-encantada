@@ -569,6 +569,16 @@ button.album-cena:active { transform: scale(.96); }
 
 /* (31/12) Gráficos HD: imagem suave, cores mais vivas */
 body.hd #jogo { image-rendering: auto; filter: saturate(1.22) contrast(1.09); }
+/* (01/01) Ranking */
+.rank-lista { display: grid; gap: .35em; margin: .6em 0 1em; }
+.rank-linha { display: grid; grid-template-columns: 2.2em 1fr auto auto; gap: .8em; align-items: center; padding: .45em .7em; border-radius: 10px; background: rgba(255,255,255,.07); font-size: 1.1em; }
+.rank-linha.eu { outline: 2px solid #f2c94c; background: rgba(242,201,76,.14); }
+.rank-pos { font-size: 1.4em; text-align: center; }
+.rank-nome { font-weight: 700; }
+.rank-pts { font-weight: 800; color: #ffd86b; min-width: 5em; text-align: right; }
+.rank-med { opacity: .9; white-space: nowrap; }
+.rank-detalhe { display: grid; gap: .2em; max-height: 38vh; overflow: auto; }
+.rank-fase { display: flex; justify-content: space-between; gap: 1em; padding: .2em .5em; border-bottom: 1px solid rgba(255,255,255,.08); }
 </style></head><body>
 <main id="app">
   <div id="tela">
@@ -3852,6 +3862,7 @@ async function iniciarBatalha(id) {
   // vitória
   Som.efeito("vitoria");
   efeitoVisual("vitoria");
+  const ptsB = typeof pontosDaBatalha === "function" ? pontosDaBatalha(E.B) : null;
   if (BN) {
     await BN.vitoria(E.B, msg);
   } else if (E.B.id === "melka") {
@@ -3863,6 +3874,7 @@ async function iniciarBatalha(id) {
     E.B.poseFinal = "bravo";
     await msg("A rede cai! Os pássaros estão livres! Kanko rodopia na perna de pau e cai sentado.");
   }
+  if (ptsB) await msg(`+${ptsB.pontos.toLocaleString("pt-BR")} pontos · medalha de ${ptsB.medalha}!`);
   await fade(true);
   E.B = null; E.modo = "mapa";
   ui.batalha.hidden = true; $("#batalha-menu").innerHTML = "";
@@ -4008,6 +4020,7 @@ function mostrarTitulo() {
   if (save && save.flags && save.flags.final) ops.push({ rotulo: "De volta para casa", desc: "cenas" });
   if (faseLiberada() >= 2) ops.push({ rotulo: "Escolher capítulo", desc: "rejogar" });
   if (lerPlataformas() >= 1) ops.push({ rotulo: "Fases de aventura", desc: "rejogar" });
+  if (typeof abrirRanking === "function") ops.push({ rotulo: "Ranking", desc: "pontos e medalhas" });
   if (typeof cenasVistas === "function" && cenasVistas().length) ops.push({ rotulo: "Álbum", desc: cenasVistas().length + " cenas" });
   ops.push({ rotulo: "Opções" });
   ops.push({ rotulo: "Créditos" });
@@ -4017,6 +4030,7 @@ function mostrarTitulo() {
     if (rot === "Opções") { ui.titulo.hidden = true; await abrirOpcoes(); mostrarTitulo(); return; }
     if (rot === "Álbum") { ui.titulo.hidden = true; await abrirAlbum(); mostrarTitulo(); return; }
     if (rot === "Créditos") { ui.titulo.hidden = true; await mostrarCreditos(); mostrarTitulo(); return; }
+    if (rot === "Ranking") { ui.titulo.hidden = true; await abrirRanking(); mostrarTitulo(); return; }
     if (rot === "Continuar") { ui.titulo.hidden = true; continuar(save); return; }
     if (rot === "Jogos salvos") { ui.titulo.hidden = true; await escolherEspaco(); mostrarTitulo(); return; }
     if (rot === "Escolher capítulo") { escolherCapitulo(); return; }
@@ -8460,6 +8474,7 @@ async function jogarFase(n, { retorno = "mapa", avulsa = false } = {}) {
   ui.dica.hidden = true;
   const Pfim = P;
   const est = estrelasDaFase(Pfim, resultado), tempoFase = Pfim.t, rec = guardarRecorde(n, est, tempoFase);
+  const pts = typeof pontosDaFase === "function" ? pontosDaFase(n, Pfim, est, resultado) : null;
   await J.esperar(200);
   await fade(true);
   // volta ao cartão escuro para as falas finais
@@ -8468,7 +8483,8 @@ async function jogarFase(n, { retorno = "mapa", avulsa = false } = {}) {
     textoCentro(resultado === "pulou" ? "O Godofredo ajudou a passar" : "Fase completa!", est ? 245 : 300, 30, "#7a4a1c", "#00000000");
     textoCentro(`Flores: ${Pfim.flores} de ${Pfim.floresTotal}` + (Pfim.resgatesTotal ? ` · Animais salvos: ${Pfim.resgates} de ${Pfim.resgatesTotal}` : ""), est ? 292 : 370, 22, "#7a5a32", "#00000000");
     if (est) { desenharEstrelasFim(est, 340);
-      textoCentro("Tempo " + relogio(tempoFase) + (rec.melhorTempo ? "  ·  Novo recorde!" : "  ·  Melhor " + relogio(rec.R.tempo)), 390, 20, "#7a5a32", "#00000000"); } } };
+      textoCentro("Tempo " + relogio(tempoFase) + (rec.melhorTempo ? "  ·  Novo recorde!" : "  ·  Melhor " + relogio(rec.R.tempo)), 390, 20, "#7a5a32", "#00000000"); }
+    if (pts) textoCentro("+" + pts.pontos.toLocaleString("pt-BR") + " pontos" + (pts.recorde ? "  ·  recorde da fase!" : ""), est ? 432 : 420, 24, "#b0541a", "#00000000"); } };
   P = null;
   atualizarBotoesP();
   await fade(false);
@@ -9800,7 +9816,7 @@ function tempoCerto(B) {
       const perf = apertou && Math.abs(p - 0.8) < 0.1, bom = apertou && Math.abs(p - 0.8) < 0.2;
       ANEL.res = perf ? "Perfeito!" : bom ? "Bom!" : apertou ? "Cedo!" : "";
       ANEL.tRes = performance.now();
-      if (perf) { B.perfeito = true; Som.efeito("perfeito"); for (let i = 0; i < 20; i++) { const a = Math.random() * 7, v = 0.8 + Math.random(); BP.push({ x: 186, y: 60, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vida: 30, cor: "#ffe98a", tam: 1.5 }); } }
+      if (perf) { B.perfeito = true; B.nPerf = (B.nPerf || 0) + 1; Som.efeito("perfeito"); for (let i = 0; i < 20; i++) { const a = Math.random() * 7, v = 0.8 + Math.random(); BP.push({ x: 186, y: 60, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vida: 30, cor: "#ffe98a", tam: 1.5 }); } }
       else if (apertou) Som.efeito("tique");
       setTimeout(() => { ANEL.ativo = false; ok(); }, perf || bom ? 380 : 200);
     };
@@ -10882,5 +10898,104 @@ async function cameoBatalha(B, msg) {
       for (let i = 0; i < 6; i++) { const an = i / 6 * 6.28; estrelaPix(186 + Math.cos(an) * (8 + k * 24), 70 + Math.sin(an) * (8 + k * 24), 3, "255,250,200", a); } }
     g.restore();
   };
+}
+
+// ===== (01/01, Valmir) Ranking de pontuação e medalhas =====
+// Cada jogo salvo (Jogo 1, 2, 3) soma pontos: fases de aventura, batalhas, sementes de luz e capítulos.
+// Fica guardado no aparelho e, no app do iPhone, é enviado ao Game Center (ver enviarGameCenter).
+const CHAVE_PONTOS = (n) => "floresta-encantada-pontos-" + n;
+const MEDALHA_NOME = { 3: "ouro", 2: "prata", 1: "bronze" }, MEDALHA_ICO = { 3: "🥇", 2: "🥈", 1: "🥉" };
+const NOMES_BATALHA_RANK = { melka: "Bruxa Melka", kanko: "Capitão Kanko" };
+function lerPontos(n = espacoAtual()) { try { return Object.assign({ nome: "", fases: {}, batalhas: {} }, JSON.parse(localStorage.getItem(CHAVE_PONTOS(n)) || "{}")); } catch (_) { return { nome: "", fases: {}, batalhas: {} }; } }
+function guardarPontos(d, n = espacoAtual()) { try { localStorage.setItem(CHAVE_PONTOS(n), JSON.stringify(d)); } catch (_) {} }
+function pontosDaFase(n, Q, est, resultado) {
+  let p = resultado === "pulou" ? 200 : 1000;
+  p += (Q.flores || 0) * 50 + (Q.resgates || 0) * 150 + est * 400;
+  if (est > 0) p += Math.max(0, Math.round(900 - Q.t * 5));
+  p -= Math.min(600, (Q.tentativas || 0) * 100);
+  p = Math.max(100, Math.round(p / 10) * 10);
+  const d = lerPontos(), a = d.fases[n] || { pts: 0, med: 0 };
+  const recorde = p > a.pts;
+  d.fases[n] = { pts: Math.max(a.pts, p), med: Math.max(a.med, est) };
+  guardarPontos(d); enviarGameCenter();
+  return { pontos: p, recorde };
+}
+function pontosDaBatalha(B) {
+  if (!B) return null;
+  const t = B.tentativas || 0, med = t === 0 && B.coragem >= B.max * 0.75 ? 3 : t === 0 ? 2 : 1;
+  const p = Math.max(500, 2000 + B.coragem * 150 + (B.nPerf || 0) * 200 - t * 300);
+  const d = lerPontos(), a = d.batalhas[B.id] || { pts: 0, med: 0 };
+  d.batalhas[B.id] = { pts: Math.max(a.pts, p), med: Math.max(a.med, med) };
+  guardarPontos(d); enviarGameCenter();
+  return { pontos: p, medalha: MEDALHA_NOME[med] };
+}
+function resumoPontos(n) {
+  const d = lerPontos(n), save = lerSaveDe(n);
+  let sem = 0; try { const s = JSON.parse(localStorage.getItem("floresta-encantada-sementes-" + n) || "{}"); sem = Object.values(s.pegas || {}).reduce((k, l) => k + l.length, 0); } catch (_) {}
+  const cap = save && typeof faseDoSave === "function" ? faseDoSave(save) : 0;
+  const fases = Object.values(d.fases), bats = Object.values(d.batalhas);
+  const total = fases.reduce((k, f) => k + f.pts, 0) + bats.reduce((k, b) => k + b.pts, 0) + sem * 100 + cap * 500;
+  const med = { 3: 0, 2: 0, 1: 0 }; for (const x of [...fases, ...bats]) if (x.med) med[x.med]++;
+  return { n, nome: d.nome || "Jogo " + n, total, med, sem, cap, d, existe: !!save || fases.length + bats.length > 0 };
+}
+// Game Center: o app do iPhone recebe os pontos por uma ponte nativa (messageHandler "gameCenter"
+// ou plugin do Capacitor). No navegador não faz nada.
+const GAMECENTER_IDS = { pontos: "godofredo.pontos", medalhas: "godofredo.medalhas" };
+function enviarGameCenter() {
+  const r = resumoPontos(espacoAtual()), medalhas = r.med[3] * 3 + r.med[2] * 2 + r.med[1];
+  const envios = [[GAMECENTER_IDS.pontos, r.total], [GAMECENTER_IDS.medalhas, medalhas]];
+  try {
+    const h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.gameCenter;
+    const cap = window.Capacitor && window.Capacitor.Plugins && (window.Capacitor.Plugins.GameCenter || window.Capacitor.Plugins.Godofredo);
+    for (const [id, valor] of envios) {
+      if (h) h.postMessage({ tipo: "placar", placar: id, valor });
+      else if (cap && cap.submitScore) cap.submitScore({ leaderboardId: id, score: valor });
+    }
+  } catch (_) {}
+}
+function abrirPlacarGameCenter() {
+  try {
+    const h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.gameCenter;
+    if (h) { h.postMessage({ tipo: "mostrar" }); return true; }
+    const cap = window.Capacitor && window.Capacitor.Plugins && (window.Capacitor.Plugins.GameCenter || window.Capacitor.Plugins.Godofredo);
+    if (cap && cap.showLeaderboard) { cap.showLeaderboard({ leaderboardId: GAMECENTER_IDS.pontos }); return true; }
+  } catch (_) {}
+  return false;
+}
+const temGameCenter = () => !!((window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.gameCenter) || (window.Capacitor && window.Capacitor.Plugins && (window.Capacitor.Plugins.GameCenter || window.Capacitor.Plugins.Godofredo)));
+const escRank = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+async function abrirRanking() {
+  while (true) {
+    const jogos = [1, 2, 3].map(resumoPontos).filter((r) => r.existe).sort((a, b) => b.total - a.total);
+    const podio = ["🥇", "🥈", "🥉"];
+    const linhas = jogos.length ? jogos.map((r, i) => `<div class="rank-linha${r.n === espacoAtual() ? " eu" : ""}"><span class="rank-pos">${podio[i] || i + 1 + "º"}</span><span class="rank-nome">${escRank(r.nome)}</span><span class="rank-med">🥇${r.med[3]} 🥈${r.med[2]} 🥉${r.med[1]}</span><span class="rank-pts">${r.total.toLocaleString("pt-BR")}</span></div>`).join("")
+      : `<p>Ainda não há pontos. Jogue uma fase de aventura ou vença uma batalha!</p>`;
+    const eu = resumoPontos(espacoAtual());
+    const fases = Object.entries(eu.d.fases).sort((a, b) => a[0] - b[0]).map(([n, f]) => `<div class="rank-fase"><span>${MEDALHA_ICO[f.med] || "▫️"} Fase ${n} · ${escRank(FASES_P[n - 1] ? FASES_P[n - 1].nome : "")}</span><b>${f.pts.toLocaleString("pt-BR")}</b></div>`).join("");
+    const bats = Object.entries(eu.d.batalhas).map(([id, b]) => `<div class="rank-fase"><span>${MEDALHA_ICO[b.med] || "▫️"} Batalha · ${escRank(NOMES_BATALHA_RANK[id] || (BATALHAS_NOVAS[id] && (BATALHAS_NOVAS[id].nome || BATALHAS_NOVAS[id].estado().inimigo)) || id)}</span><b>${b.pts.toLocaleString("pt-BR")}</b></div>`).join("");
+    const html = `<h2>Ranking</h2><p class="meta">Pontos de cada jogo salvo neste aparelho. Medalhas: ouro, prata e bronze em cada fase e batalha.</p>
+      <div class="rank-lista">${linhas}</div>
+      <h3>${escRank(eu.nome)}: como os pontos vieram</h3>
+      <div class="rank-detalhe">${fases}${bats}
+        <div class="rank-fase"><span>✨ Sementes de luz (${eu.sem})</span><b>${(eu.sem * 100).toLocaleString("pt-BR")}</b></div>
+        <div class="rank-fase"><span>📖 Capítulos (${eu.cap})</span><b>${(eu.cap * 500).toLocaleString("pt-BR")}</b></div></div>`;
+    const botoes = ["Voltar", "Mudar meu nome"]; if (temGameCenter()) botoes.splice(1, 0, "Ranking mundial (Game Center)");
+    const r = await painel(html, botoes);
+    if (botoes[r] === "Mudar meu nome") await mudarNomeRanking();
+    else if (botoes[r] && botoes[r].startsWith("Ranking mundial")) abrirPlacarGameCenter();
+    else break;
+  }
+}
+function mudarNomeRanking() {
+  return new Promise((ok) => {
+    const d = lerPontos();
+    ui.painel.hidden = false;
+    ui.painel.innerHTML = `<div class="painel-corpo"><h2>Nome no ranking</h2><p>Como o Jogo ${espacoAtual()} vai aparecer no ranking?</p>
+      <input id="rank-nome" maxlength="16" autocomplete="off" value="${escRank(d.nome)}" placeholder="Jogo ${espacoAtual()}" style="font:inherit;font-size:1.2em;padding:.4em .6em;border-radius:8px;border:2px solid #c9a23a;width:80%"></div><div class="painel-botoes"></div>`;
+    const inp = ui.painel.querySelector("#rank-nome"); setTimeout(() => inp.focus(), 50);
+    const fechar = (salvarNome) => { if (salvarNome) { d.nome = inp.value.trim().slice(0, 16); guardarPontos(d); } ui.painel.hidden = true; ui.painel.innerHTML = ""; ok(); };
+    inp.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") fechar(true); if (e.key === "Escape") fechar(false); });
+    menu([{ rotulo: "Salvar" }, { rotulo: "Cancelar" }], { container: ui.painel.querySelector(".painel-botoes"), cancelavel: true }).then((r) => fechar(r === 0));
+  });
 }
 </script></body></html>
