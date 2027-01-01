@@ -3961,17 +3961,29 @@ function mostrarTitulo() {
     ops.push({ rotulo: "Continuar", desc: (variosJogos() ? "Jogo " + espacoAtual() + " · " : "") + (cap ? "Capítulo " + cap + " · " : "") + (onde || ""), arte: "retrato_godofredo" });
   }
   ops.push({ rotulo: save ? "Novo jogo" : "Começar" });
+  // (01/01) Valmir achou o menu bagunçado: rejogar e extras ficam agrupados em submenus
+  const rejogar = [];
+  if (faseLiberada() >= 2) rejogar.push({ rotulo: "Escolher capítulo", desc: "rejogar um capítulo" });
+  if (lerPlataformas() >= 1) rejogar.push({ rotulo: "Fases de aventura", desc: "rejogar as fases dos amigos" });
+  if (save && save.flags && save.flags.final) rejogar.push({ rotulo: "De volta para casa", desc: "rever as cenas" });
+  if (rejogar.length) ops.push({ rotulo: "Jogar de novo", desc: rejogar.map((o) => o.rotulo === "Escolher capítulo" ? "capítulos" : o.rotulo === "Fases de aventura" ? "fases" : "cenas").join(", ") });
+  const extras = [];
+  if (typeof abrirRanking === "function") extras.push({ rotulo: "Ranking", desc: "pontos" });
+  if (typeof cenasVistas === "function" && cenasVistas().length) extras.push({ rotulo: "Álbum", desc: cenasVistas().length + " cenas" });
+  extras.push({ rotulo: "Créditos" });
+  ops.push({ rotulo: "Extras", desc: extras.map((o) => o.rotulo.toLowerCase()).join(", ") });
   if ([1, 2, 3].some((n) => lerSaveDe(n))) ops.push({ rotulo: "Jogos salvos", desc: "Jogo " + espacoAtual() + " · trocar" });
-  if (save && save.flags && save.flags.final) ops.push({ rotulo: "De volta para casa", desc: "cenas" });
-  if (faseLiberada() >= 2) ops.push({ rotulo: "Escolher capítulo", desc: "rejogar" });
-  if (lerPlataformas() >= 1) ops.push({ rotulo: "Fases de aventura", desc: "rejogar" });
-  if (typeof abrirRanking === "function") ops.push({ rotulo: "Ranking", desc: "pontos" });
-  if (typeof cenasVistas === "function" && cenasVistas().length) ops.push({ rotulo: "Álbum", desc: cenasVistas().length + " cenas" });
   ops.push({ rotulo: "Opções" });
-  ops.push({ rotulo: "Créditos" });
   menu(ops, { container: $("#titulo-menu"), cancelavel: false }).then(async (r) => {
     Som.iniciar();
-    const rot = ops[r].rotulo;
+    let rot = ops[r].rotulo;
+    if (rot === "Jogar de novo" || rot === "Extras") {
+      const sub = rot === "Jogar de novo" ? rejogar : extras;
+      const lista = sub.concat([{ rotulo: "Voltar" }]);
+      const k = await menu(lista, { container: $("#titulo-menu"), cancelavel: true });
+      if (k == null || k < 0 || lista[k].rotulo === "Voltar") { mostrarTitulo(); return; }
+      rot = lista[k].rotulo;
+    }
     if (rot === "Opções") { ui.titulo.hidden = true; await abrirOpcoes(); mostrarTitulo(); return; }
     if (rot === "Álbum") { ui.titulo.hidden = true; await abrirAlbum(); mostrarTitulo(); return; }
     if (rot === "Créditos") { ui.titulo.hidden = true; await mostrarCreditos(); mostrarTitulo(); return; }
