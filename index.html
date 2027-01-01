@@ -482,7 +482,7 @@ button.album-cena:active { transform: scale(.96); }
 body.hd #jogo { image-rendering: auto; filter: saturate(1.22) contrast(1.09); }
 /* (01/01) Ranking */
 .rank-lista { display: grid; gap: .35em; margin: .6em 0 1em; }
-.rank-linha { display: grid; grid-template-columns: 2.2em 1fr auto auto; gap: .8em; align-items: center; padding: .45em .7em; border-radius: 10px; background: rgba(255,255,255,.07); font-size: 1.1em; }
+.rank-linha { display: grid; grid-template-columns: 2.2em 1fr auto; gap: .8em; align-items: center; padding: .45em .7em; border-radius: 10px; background: rgba(255,255,255,.07); font-size: 1.1em; }
 .rank-linha.eu { outline: 2px solid #f2c94c; background: rgba(242,201,76,.14); }
 .rank-pos { font-size: 1.4em; text-align: center; }
 .rank-nome { font-weight: 700; }
@@ -3785,7 +3785,7 @@ async function iniciarBatalha(id) {
     E.B.poseFinal = "bravo";
     await msg("A rede cai! Os pássaros estão livres! Kanko rodopia na perna de pau e cai sentado.");
   }
-  if (ptsB) await msg(`+${ptsB.pontos.toLocaleString("pt-BR")} pontos · medalha de ${ptsB.medalha}!`);
+  if (ptsB) await msg(`+${ptsB.pontos.toLocaleString("pt-BR")} pontos!`);
   await fade(true);
   E.B = null; E.modo = "mapa";
   ui.batalha.hidden = true; $("#batalha-menu").innerHTML = "";
@@ -3931,7 +3931,7 @@ function mostrarTitulo() {
   if (save && save.flags && save.flags.final) ops.push({ rotulo: "De volta para casa", desc: "cenas" });
   if (faseLiberada() >= 2) ops.push({ rotulo: "Escolher capítulo", desc: "rejogar" });
   if (lerPlataformas() >= 1) ops.push({ rotulo: "Fases de aventura", desc: "rejogar" });
-  if (typeof abrirRanking === "function") ops.push({ rotulo: "Ranking", desc: "pontos e medalhas" });
+  if (typeof abrirRanking === "function") ops.push({ rotulo: "Ranking", desc: "pontos" });
   if (typeof cenasVistas === "function" && cenasVistas().length) ops.push({ rotulo: "Álbum", desc: cenasVistas().length + " cenas" });
   ops.push({ rotulo: "Opções" });
   ops.push({ rotulo: "Créditos" });
@@ -10838,7 +10838,7 @@ function pontosDaBatalha(B) {
   const d = lerPontos(), a = d.batalhas[B.id] || { pts: 0, med: 0 };
   d.batalhas[B.id] = { pts: Math.max(a.pts, p), med: Math.max(a.med, med) };
   guardarPontos(d); enviarGameCenter();
-  return { pontos: p, medalha: MEDALHA_NOME[med] };
+  return { pontos: p };
 }
 function resumoPontos(n) {
   const d = lerPontos(n), save = lerSaveDe(n);
@@ -10851,10 +10851,10 @@ function resumoPontos(n) {
 }
 // Game Center: o app do iPhone recebe os pontos por uma ponte nativa (messageHandler "gameCenter"
 // ou plugin do Capacitor). No navegador não faz nada.
-const GAMECENTER_IDS = { pontos: "godofredo.pontos", medalhas: "godofredo.medalhas" };
+const GAMECENTER_IDS = { pontos: "godofredo.pontos" };
 function enviarGameCenter() {
-  const r = resumoPontos(espacoAtual()), medalhas = r.med[3] * 3 + r.med[2] * 2 + r.med[1];
-  const envios = [[GAMECENTER_IDS.pontos, r.total], [GAMECENTER_IDS.medalhas, medalhas]];
+  const r = resumoPontos(espacoAtual());
+  const envios = [[GAMECENTER_IDS.pontos, r.total]]; // (01/01, Valmir: "medalha é só no kart")
   try {
     const h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.gameCenter;
     const cap = window.Capacitor && window.Capacitor.Plugins && (window.Capacitor.Plugins.GameCenter || window.Capacitor.Plugins.Godofredo);
@@ -10878,13 +10878,13 @@ const escRank = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<"
 async function abrirRanking() {
   while (true) {
     const jogos = [1, 2, 3].map(resumoPontos).filter((r) => r.existe).sort((a, b) => b.total - a.total);
-    const podio = ["🥇", "🥈", "🥉"];
-    const linhas = jogos.length ? jogos.map((r, i) => `<div class="rank-linha${r.n === espacoAtual() ? " eu" : ""}"><span class="rank-pos">${podio[i] || i + 1 + "º"}</span><span class="rank-nome">${escRank(r.nome)}</span><span class="rank-med">🥇${r.med[3]} 🥈${r.med[2]} 🥉${r.med[1]}</span><span class="rank-pts">${r.total.toLocaleString("pt-BR")}</span></div>`).join("")
+    const podio = ["🏆", "2º", "3º"];
+    const linhas = jogos.length ? jogos.map((r, i) => `<div class="rank-linha${r.n === espacoAtual() ? " eu" : ""}"><span class="rank-pos">${podio[i] || i + 1 + "º"}</span><span class="rank-nome">${escRank(r.nome)}</span><span class="rank-pts">${r.total.toLocaleString("pt-BR")}</span></div>`).join("")
       : `<p>Ainda não há pontos. Jogue uma fase de aventura ou vença uma batalha!</p>`;
     const eu = resumoPontos(espacoAtual());
-    const fases = Object.entries(eu.d.fases).sort((a, b) => a[0] - b[0]).map(([n, f]) => `<div class="rank-fase"><span>${MEDALHA_ICO[f.med] || "▫️"} Fase ${n} · ${escRank(FASES_P[n - 1] ? FASES_P[n - 1].nome : "")}</span><b>${f.pts.toLocaleString("pt-BR")}</b></div>`).join("");
-    const bats = Object.entries(eu.d.batalhas).map(([id, b]) => `<div class="rank-fase"><span>${MEDALHA_ICO[b.med] || "▫️"} Batalha · ${escRank(NOMES_BATALHA_RANK[id] || (BATALHAS_NOVAS[id] && (BATALHAS_NOVAS[id].nome || BATALHAS_NOVAS[id].estado().inimigo)) || id)}</span><b>${b.pts.toLocaleString("pt-BR")}</b></div>`).join("");
-    const html = `<h2>Ranking</h2><p class="meta">Pontos de cada jogo salvo neste aparelho. Medalhas: ouro, prata e bronze em cada fase e batalha.</p>
+    const fases = Object.entries(eu.d.fases).sort((a, b) => a[0] - b[0]).map(([n, f]) => `<div class="rank-fase"><span>🌿 Fase ${n} · ${escRank(FASES_P[n - 1] ? FASES_P[n - 1].nome : "")}</span><b>${f.pts.toLocaleString("pt-BR")}</b></div>`).join("");
+    const bats = Object.entries(eu.d.batalhas).map(([id, b]) => `<div class="rank-fase"><span>⚔️ Batalha · ${escRank(NOMES_BATALHA_RANK[id] || (BATALHAS_NOVAS[id] && (BATALHAS_NOVAS[id].nome || BATALHAS_NOVAS[id].estado().inimigo)) || id)}</span><b>${b.pts.toLocaleString("pt-BR")}</b></div>`).join("");
+    const html = `<h2>Ranking</h2><p class="meta">Pontos de cada jogo salvo neste aparelho.</p>
       <div class="rank-lista">${linhas}</div>
       <h3>${escRank(eu.nome)}: como os pontos vieram</h3>
       <div class="rank-detalhe">${fases}${bats}
