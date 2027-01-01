@@ -10460,6 +10460,14 @@ function estrelaPix(x, y, r, cor, a) {
   for (let i = 0; i < 10; i++) { const an = i / 10 * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(an) * rr, y + Math.sin(an) * rr); }
   g.fill();
 }
+function alvosDoMapa() {
+  const id = E.mapa && E.mapa.id, out = [];
+  const cai = (lista) => (a) => ({ a, matar() { a.y = 99; } });
+  if (typeof S4 !== "undefined" && E.mapa === MAPAS.serra) for (const a of S4.aneis) if (a.y < 16) out.push(cai()(a));
+  if (typeof S6 !== "undefined" && E.mapa === MAPAS.tempestade) for (const a of S6.tiros) if (a.y < 16) out.push(cai()(a));
+  if (typeof S9 !== "undefined" && E.mapa === MAPAS.redes) for (const a of S9.arpoes) if (!a.morto) out.push({ a, matar() { a.morto = true; } });
+  return out;
+}
 function desenharAjudantes(t) {
   const lista = ajudantesNoMapa(t), st = ajudaEstado;
   st.viloes = st.viloes || []; st.golpes = st.golpes || []; st.puf = st.puf || [];
@@ -10469,12 +10477,17 @@ function desenharAjudantes(t) {
   const jx = (j.de && j.movendo ? j.de.x + (j.x - j.de.x) * prog : j.x) * 16 + 8, jy = (j.de && j.movendo ? j.de.y + (j.y - j.de.y) * prog : j.y) * 16 + 6;
   const dt = Math.min(50, t - (st.ult || t)); st.ult = t;
   const naTela = lista.filter((a) => a.x - cx > -10 && a.x - cx < VW + 10 && a.y - cy > 0 && a.y - cy < VH + 20);
-  // aparece uma sombrinha de vilão perto de um amigo; ele parte para cima dela
-  if (!E.ocupado && naTela.length && st.viloes.length < 2 && t > (st.proxVilao || 0)) {
-    st.proxVilao = t + 2200 + Math.random() * 2000;
-    const quem = naTela[Math.floor(Math.random() * naTela.length)], an = Math.random() * Math.PI * 2, d = 40 + Math.random() * 26;
-    const vx0 = Math.max(cx + 12, Math.min(cx + VW - 12, quem.x + Math.cos(an) * d)), vy0 = Math.max(cy + 16, Math.min(cy + VH - 12, quem.y - 10 + Math.sin(an) * d * 0.6));
-    st.viloes.push({ x: vx0, y: vy0, t0: t, quem: quem.id, k: Math.random() * 9, ataca: t + 700 + Math.random() * 400 });
+  // (01/01, Valmir: as sombrinhas roxas que surgiam do nada ficaram ruins) agora os amigos só atacam
+  // o que os vilões lançam de verdade no mapa: anéis de som, raios da tempestade, arpões do Kanko
+  if (!E.ocupado && naTela.length && t > (st.proxVilao || 0)) {
+    const alvos = alvosDoMapa().filter((q) => !q.a.mirado);
+    if (alvos.length) {
+      st.proxVilao = t + 1500 + Math.random() * 1200;
+      const alvo = alvos[Math.floor(Math.random() * alvos.length)];
+      const quem = naTela.slice().sort((p, q) => Math.hypot(p.x - alvo.a.x * 16, p.y - alvo.a.y * 16) - Math.hypot(q.x - alvo.a.x * 16, q.y - alvo.a.y * 16))[0];
+      alvo.a.mirado = true;
+      st.viloes.push({ real: alvo, quem: quem.id, t0: t, ataca: t });
+    }
   }
   g.save();
   for (const a of lista) {
@@ -10492,18 +10505,15 @@ function desenharAjudantes(t) {
     if (golpe) { const f = (t - golpe.t0) / 300; // clarão de quem ataca
       g.strokeStyle = `rgba(255,255,230,${1 - f})`; g.lineWidth = 1.2; g.beginPath(); g.arc(x, y - a.alto / 2, 5 + f * 12, 0, 7); g.stroke(); }
   }
-  // sombrinhas: chegam tremendo, vão na direção do Godofredo, e levam o golpe
   for (const v of st.viloes) {
     const quem = lista.find((a) => a.id === v.quem);
-    if (!quem) { v.morto = true; continue; }
-    const dx = jx - v.x, dy = jy - v.y, d = Math.hypot(dx, dy) || 1;
-    if (d > 20) { v.x += dx / d * dt * 0.012; v.y += dy / d * dt * 0.012; }
-    if (!v.atacado && t > v.ataca) {
+    if (!quem || !v.real) { v.morto = true; continue; }
+    if (!v.atacado) {
       v.atacado = true;
-      st.golpes.push({ quem: quem.id, tipo: AJUDA_TIPO[quem.nome], cor: corAjuda(quem.nome), x0: quem.x + (quem.nome === "champulinho" ? 8 : 0), y0: quem.y - (quem.nome === "champulinho" ? 2 : quem.alto / 2), alvo: v, t0: t, dur: AJUDA_TIPO[quem.nome] === "musica" ? 260 : 480 });
+      v.x = v.real.a.x * 16; v.y = v.real.a.y * 16;
+      st.golpes.push({ quem: quem.id, tipo: AJUDA_TIPO[quem.nome], cor: corAjuda(quem.nome), x0: quem.x + (quem.nome === "champulinho" ? 8 : 0), y0: quem.y - (quem.nome === "champulinho" ? 2 : quem.alto / 2), alvo: v, t0: t, dur: AJUDA_TIPO[quem.nome] === "musica" ? 260 : 420 });
     }
-    const nasc = Math.min(1, (t - v.t0) / 300);
-    pintarSombraVilao(R(v.x - cx + (nasc < 1 ? Math.sin(t / 20) * 1.5 : 0)), R(v.y - cy), t, nasc, v.k);
+    v.x = v.real.a.x * 16; v.y = v.real.a.y * 16; // o golpe persegue o que está voando
   }
   // os golpes de cada um, do jeito dele
   for (const q of st.golpes) {
@@ -10528,7 +10538,7 @@ function desenharAjudantes(t) {
       g.fillStyle = "#fffbe8"; g.beginPath(); g.arc(X(f), Y(f, 16), 2, 0, 7); g.fill();
     }
     if (f >= 1 && !q.feito) {
-      q.feito = true; q.alvo.morto = true;
+      q.feito = true; q.alvo.morto = true; if (q.alvo.real) q.alvo.real.matar();
       st.puf.push({ x: x1, y: y1, t0: t, cor: q.cor });
       if (Math.hypot(x1 - jx, y1 - jy) < 16 * 8) Som.efeito("plim");
     }
@@ -10541,7 +10551,7 @@ function desenharAjudantes(t) {
     for (let i = 0; i < 4; i++) { const an = i / 4 * Math.PI * 2 + 0.6; estrelaPix(x + Math.cos(an) * (5 + f * 14), y + Math.sin(an) * (5 + f * 14), 2.2, "255,250,200", a); }
     if (f < 0.25) { g.fillStyle = "#fff"; g.font = "bold 7px sans-serif"; g.textAlign = "center"; g.fillText("POF!", x, y - 9 - f * 10); }
   }
-  st.viloes = st.viloes.filter((v) => !v.morto && t - v.t0 < 6000);
+  st.viloes = st.viloes.filter((v) => !v.morto && t - v.t0 < 3000);
   st.golpes = st.golpes.filter((q) => !q.feito);
   st.puf = st.puf.filter((p) => t - p.t0 < 550);
   g.restore();
@@ -10615,4 +10625,173 @@ function efeitosHD(t) {
 
 desenharTile = blocoNitido(desenharTile);
 if (typeof desenharCelulaP === "function") desenharCelulaP = blocoNitido(desenharCelulaP);
+
+// ===== (01/01, Valmir) Fadinha e Zangão batem as asas quando voam no mapa =====
+// As asas são separadas do desenho pela cor (clarinhas, quase brancas, do lado das costas) e
+// desenhadas por trás do corpo, abrindo e fechando.
+const ASAS = new Map();
+function separarAsas(img, esp) {
+  const w = img.width, h = img.height, c = document.createElement("canvas"); c.width = w; c.height = h;
+  const x = c.getContext("2d"); x.drawImage(img, 0, 0);
+  let d; try { d = x.getImageData(0, 0, w, h); } catch (_) { return null; }
+  const px = d.data, m = new Uint8Array(w * h);
+  const hsv = (i) => { const r = px[i], gg = px[i + 1], b = px[i + 2], mx = Math.max(r, gg, b), mn = Math.min(r, gg, b); return [mx ? (mx - mn) / mx : 0, mx / 255]; };
+  const lado = (X) => esp ? X > w * 0.5 : X < w * 0.5;
+  for (let Y = 0; Y < h * 0.82; Y++) for (let X = 0; X < w; X++) {
+    const i = (Y * w + X) * 4; if (px[i + 3] < 40 || !lado(X)) continue;
+    const [sat, val] = hsv(i); if (sat < 0.3 && val > 0.62) m[Y * w + X] = 1;
+  }
+  for (let it = 0; it < 2; it++) { // contorno da asa
+    const n = m.slice();
+    for (let Y = 1; Y < h - 1; Y++) for (let X = 1; X < w - 1; X++) {
+      const k = Y * w + X; if (m[k] || !lado(X)) continue;
+      if (!(m[k - 1] || m[k + 1] || m[k - w] || m[k + w])) continue;
+      const i = k * 4; if (px[i + 3] < 40) continue;
+      const [sat, val] = hsv(i); if (sat < 0.45 && val > 0.3) n[k] = 1;
+    }
+    m.set(n);
+  }
+  let cnt = 0, sy = 0, borda = esp ? w : 0;
+  const asas = document.createElement("canvas"); asas.width = w; asas.height = h;
+  const ax = asas.getContext("2d"), da = ax.createImageData(w, h);
+  for (let k = 0; k < w * h; k++) if (m[k]) {
+    const i = k * 4; for (let j = 0; j < 4; j++) da.data[i + j] = px[i + j]; px[i + 3] = 0;
+    cnt++; sy += Math.floor(k / w); const X = k % w; borda = esp ? Math.min(borda, X) : Math.max(borda, X);
+  }
+  if (cnt < 40) return null;
+  ax.putImageData(da, 0, 0); x.putImageData(d, 0, 0);
+  return { corpo: c, asas, ax: borda, ay: sy / cnt };
+}
+function asasDe(img) {
+  if (!ASAS.size && ARTE.fadinha) for (const k of ["fadinha", "fadinha_e", "zangao", "zangao_e"]) if (ARTE[k]) ASAS.set(ARTE[k], separarAsas(ARTE[k], k.endsWith("_e")));
+  return ASAS.get(img);
+}
+{
+  const ppAsas = pintarPe;
+  pintarPe = function (img, x, y) {
+    const a = img && E.modo === "mapa" ? asasDe(img) : null;
+    if (!a) return ppAsas(img, x, y);
+    const W = img.width / ESC, H = img.height / ESC, X = Math.round((x - W / 2) * ESC) / ESC, Y = Math.round((y - H) * ESC) / ESC, t = performance.now();
+    const abre = 0.5 + 0.5 * Math.sin(t / 32); // umas 5 batidas por segundo
+    g.save();
+    g.translate(X + a.ax / ESC, Y + a.ay / ESC); g.scale(0.35 + 0.65 * abre, 0.92 + 0.08 * abre);
+    g.globalAlpha *= 0.9; g.drawImage(a.asas, -a.ax / ESC, -a.ay / ESC, W, H);
+    g.restore();
+    g.drawImage(a.corpo, X, Y, W, H);
+  };
+}
+
+// ===== (01/01, Valmir) nas fases de lado, os outros amigos chegam voando e lançam feitiços nos inimigos =====
+const AJUDA_P_COR = { fadinha: "190,255,170", zangao: "255,215,90", champulinho: "255,140,100", super: "150,200,255" };
+function ajudaFaseP() {
+  if (!P || P.acabou) return;
+  if (P.__ajuda !== P.F) { P.__ajuda = P.F; P.aj = { prox: P.t + 3, v: [], bolts: [] }; }
+  const A = P.aj, c = P.jog;
+  if (P.t > A.prox && !A.v.length) {
+    const vivos = P.inimigos.filter((e) => e.vivo && !e.sapo && e.tipo !== "sapo" && e.x > P.cam.x + 20 && e.x < P.cam.x + VW - 10);
+    if (vivos.length) {
+      const alvo = vivos.sort((p, q) => Math.abs(p.x - c.x) - Math.abs(q.x - c.x))[0];
+      const opcoes = ["fadinha", "zangao", "champulinho"].filter((h) => h !== c.heroi);
+      const quem = opcoes[Math.floor(Math.random() * opcoes.length)];
+      const ladoEsq = Math.random() < 0.5;
+      A.v.push({ quem, alvo, t0: P.t, x0: P.cam.x + (ladoEsq ? -20 : VW + 20), y0: P.cam.y + 20, px: 0, py: 0, esq: !ladoEsq });
+      A.prox = P.t + 5 + Math.random() * 3;
+    } else A.prox = P.t + 1;
+  }
+  for (const v of A.v) {
+    const tt = P.t - v.t0, e = v.alvo;
+    const mx = Math.max(P.cam.x + 24, Math.min(P.cam.x + VW - 24, e.x + (v.esq ? 46 : -46))), my = Math.max(P.cam.y + 26, e.y - 30);
+    if (tt < 0.6) { const f = tt / 0.6, s = f * f * (3 - 2 * f); v.px = v.x0 + (mx - v.x0) * s; v.py = v.y0 + (my - v.y0) * s; }
+    else if (tt < 1.3) { v.px = mx; v.py = my + Math.sin(tt * 9) * 1; if (!v.lancou && tt > 0.7) { v.lancou = true; A.bolts.push({ quem: v.quem, x0: v.px, y0: v.py - 8, alvo: e, t0: P.t }); Som.efeito("plim"); } }
+    else { const f = Math.min(1, (tt - 1.3) / 0.6); v.px = mx + (v.esq ? 1 : -1) * 0 + (v.x0 - mx) * f * f; v.py = my - f * f * 60; }
+    if (tt > 1.9) v.fim = true;
+  }
+  A.v = A.v.filter((v) => !v.fim);
+  for (const b of A.bolts) {
+    const f = (P.t - b.t0) / 0.35;
+    if (f >= 1 && !b.feito) { b.feito = true; if (b.alvo.vivo) derrotarP(b.alvo, b.quem === "fadinha" ? "sapo" : "poof"); }
+  }
+  A.bolts = A.bolts.filter((b) => P.t - b.t0 < 0.7);
+}
+function desenharAjudaFaseP(t) {
+  if (!P || !P.aj) return;
+  const A = P.aj, cx = P.cam.x, cy = P.cam.y;
+  for (const v of A.v) {
+    const h = HEROIS_P[v.quem], img = artP(v.quem === "champulinho" ? "ch0" : h.quadros[Math.floor(t / 90) % h.quadros.length], !v.esq);
+    const x = v.px - cx, y = v.py - cy;
+    const gr = g.createRadialGradient(x, y - 7, 0, x, y - 7, 14); gr.addColorStop(0, `rgba(${AJUDA_P_COR[v.quem]},0.4)`); gr.addColorStop(1, `rgba(${AJUDA_P_COR[v.quem]},0)`);
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y - 7, 14, 0, 7); g.fill();
+    pePintar(img, x, y + 4, 1);
+  }
+  for (const b of A.bolts) {
+    const f = Math.min(1, (P.t - b.t0) / 0.35), e = b.alvo, x1 = e.x + e.w / 2, y1 = e.y + e.h / 2;
+    const X = (u) => b.x0 + (x1 - b.x0) * u - cx, Y = (u) => b.y0 + (y1 - b.y0) * u - Math.sin(u * Math.PI) * 10 - cy, cor = AJUDA_P_COR[b.quem];
+    if (f < 1) {
+      for (let s = 6; s >= 1; s--) { const u = Math.max(0, f - s * 0.05); g.fillStyle = `rgba(${cor},${0.7 - s * 0.1})`; g.beginPath(); g.arc(X(u), Y(u), 3 - s * 0.35, 0, 7); g.fill(); }
+      if (b.quem === "fadinha") { g.save(); g.translate(X(f), Y(f)); g.rotate(t / 60); estrelaPix(0, 0, 4, "255,250,190", 1); g.restore(); }
+      else { g.fillStyle = "#fffbe8"; g.beginPath(); g.arc(X(f), Y(f), 2.2, 0, 7); g.fill(); }
+    } else {
+      const k = (P.t - b.t0 - 0.35) / 0.35, a = 1 - k;
+      g.strokeStyle = `rgba(${cor},${a})`; g.lineWidth = 1.5; g.beginPath(); g.arc(x1 - cx, y1 - cy, 4 + k * 14, 0, 7); g.stroke();
+      for (let i = 0; i < 4; i++) { const an = i / 4 * 6.28 + 0.6; estrelaPix(x1 - cx + Math.cos(an) * (5 + k * 12), y1 - cy + Math.sin(an) * (5 + k * 12), 2, "255,250,200", a); }
+    }
+  }
+}
+if (typeof atualizarP === "function") {
+  const atP = atualizarP; atualizarP = function () { const r = atP.apply(this, arguments); try { ajudaFaseP(); } catch (_) {} return r; };
+  const dsP = desenharPlataforma; desenharPlataforma = function (t) { dsP.apply(this, arguments); try { desenharAjudaFaseP(t); } catch (_) {} };
+}
+
+// ===== (01/01, Valmir) nas batalhas contra os vilões, personagens secundários aparecem para ajudar =====
+// Criado para o jogo: de vez em quando, antes da vez do vilão, um amigo da floresta ou da Família do
+// Coração aparece, lança um feitiço e enfraquece um pouco o vilão (nunca vence a batalha sozinho).
+const CAMEOS = [
+  { arte: "coelho", nome: "Coelho", cor: "255,230,200", fala: "O Coelho aparece pulando e joga pó de trevo brilhante" },
+  { arte: "esquilo", nome: "Esquilo", cor: "255,190,120", fala: "O Esquilo surge num galho e atira uma bolota de luz" },
+  { arte: "passaro", nome: "Passarinho", cor: "150,210,255", fala: "Um passarinho dá um rasante e solta um canto mágico" },
+];
+const CAMEOS_FAMILIA = [
+  { arte: "titi_g", nome: "Fada Titi", cor: "255,241,184" }, { arte: "nininha_g", nome: "Fada Nininha", cor: "168,220,255" },
+  { arte: "mama_g", nome: "Fada Mama", cor: "255,179,209" }, { arte: "lili_g", nome: "Fada Lili", cor: "182,240,138" },
+];
+async function cameoBatalha(B, msg) {
+  if (venceu(B) || B.rodada < 1 || Math.random() > 0.4) return;
+  const fam = BATALHAS_NOVAS[B.id] ? CAMEOS_FAMILIA.filter((c) => ARTE[c.arte]) : [];
+  const pool = [...CAMEOS.filter((c) => ARTE[c.arte]), ...fam, ...fam];
+  if (!pool.length) return;
+  const c = pool[Math.floor(Math.random() * pool.length)];
+  B.cameo = { ...c, t0: performance.now() };
+  Som.efeito("plim");
+  let efeito = "";
+  if (B.hpMax && B.hp > B.hpMax * 0.2) { const d = Math.min(8, Math.floor(B.hp - B.hpMax * 0.15)); if (d > 0) { B.hp -= d; efeito = " O vilão perde um pouco de força!"; } }
+  if (!efeito) { B.coragem = Math.min(B.max, B.coragem + 1); efeito = " A equipe ganha +1 coração de coragem!"; }
+  atualizarHudBatalha();
+  await msg((c.fala || `${c.nome} aparece voando e lança um feitiço`) + " contra " + (B.inimigo || "o vilão") + "!" + efeito);
+  B.cameo = null;
+}
+{
+  const tiAntes = turnoInimigo;
+  turnoInimigo = async function (B, msg) { try { await cameoBatalha(B, msg); } catch (_) {} if (venceu(B)) return; return tiAntes.apply(this, arguments); };
+  const dbAntes = desenharBatalha;
+  desenharBatalha = function (t) {
+    dbAntes.apply(this, arguments);
+    const c = E.B && E.B.cameo; if (!c) return;
+    const tt = performance.now() - c.t0, ent = Math.min(1, tt / 450), s = ent * ent * (3 - 2 * ent);
+    const x = -30 + s * 150, y = 52 - Math.sin(tt / 240) * 2, img = ARTE[c.arte];
+    g.save();
+    const gr = g.createRadialGradient(x, y - 14, 0, x, y - 14, 26); gr.addColorStop(0, `rgba(${c.cor},0.55)`); gr.addColorStop(1, `rgba(${c.cor},0)`);
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y - 14, 26, 0, 7); g.fill();
+    if (img) { const e = c.arte.endsWith("_g") ? 0.5 : 2.6, w = img.width / ESC * e, h = img.height / ESC * e; g.drawImage(img, x - w / 2, y - h, w, h); }
+    const f = Math.max(0, Math.min(1, (tt - 450) / 380)); // feitiço voando até o vilão
+    if (f > 0 && f < 1) {
+      const X = (u) => x + (186 - x) * u, Y = (u) => (y - 16) + (70 - (y - 16)) * u - Math.sin(u * Math.PI) * 24;
+      for (let k = 8; k >= 1; k--) { const u = Math.max(0, f - k * 0.04); g.fillStyle = `rgba(${c.cor},${0.8 - k * 0.09})`; g.beginPath(); g.arc(X(u), Y(u), 4 - k * 0.4, 0, 7); g.fill(); }
+      g.save(); g.translate(X(f), Y(f)); g.rotate(tt / 60); estrelaPix(0, 0, 5, "255,252,210", 1); g.restore();
+    }
+    if (f >= 1) { const k = Math.min(1, (tt - 830) / 500), a = 1 - k;
+      g.strokeStyle = `rgba(${c.cor},${a})`; g.lineWidth = 2; g.beginPath(); g.arc(186, 70, 6 + k * 26, 0, 7); g.stroke();
+      for (let i = 0; i < 6; i++) { const an = i / 6 * 6.28; estrelaPix(186 + Math.cos(an) * (8 + k * 24), 70 + Math.sin(an) * (8 + k * 24), 3, "255,250,200", a); } }
+    g.restore();
+  };
+}
 </script></body></html>
